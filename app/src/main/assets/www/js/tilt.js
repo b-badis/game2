@@ -1,0 +1,19 @@
+// Steering by leaning the phone. The app reads the gravity sensor; a browser uses deviceorientation.
+const D = Math.PI / 180, LOCK = [36, 27, 19], DEAD = 1.3, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export function makeTilt(LS) {
+  const app = window.AndroidTilt; let on = false, has = false, web = null, zero = 0, acc = 0, n = 0;
+  const T = { mode: LS.get('ctl', 'tilt'), sens: clamp(LS.get('sens', 1), 0, 2) };
+  /** degrees the right edge is lower than the left one, however far the screen leans back */
+  const roll = () => { if (app) { const v = app.roll(); return v > 900 ? null : v; } return web; };
+  const seen = e => { if (e.gamma === null || e.beta === null) return; const a = Math.cos(e.beta * D) * Math.sin(e.gamma * D), v = Math.asin(clamp(a, -1, 1)) / D * (Math.abs(screen.orientation?.angle ?? 0) === 180 ? -1 : 1); web = web === null ? v : web + (v - web) * .45; if (!has) { has = true; T.changed?.(); } };
+  /** call from a tap: iPhones ask for permission */
+  T.start = () => { if (on) return; on = true; if (app) { has = !!app.start(); T.changed?.(); return; } const E = window.DeviceOrientationEvent; if (!E) return; const go = () => on && addEventListener('deviceorientation', seen); if (E.requestPermission) E.requestPermission().then(r => r === 'granted' && go()).catch(() => { /* finger steering stays */ }); else go(); };
+  T.stop = () => { if (!on) return; on = false; if (app) app.stop(); else { removeEventListener('deviceorientation', seen); web = null; } };
+  Object.defineProperty(T, 'active', { get: () => on && has && T.mode === 'tilt' });
+  /** the way the phone is held while waiting becomes "straight ahead" */
+  T.rest = () => { const v = roll(); if (v === null) return; acc += clamp(v, -12, 12); n++; zero = acc / n; }; T.fresh = () => { acc = n = zero = 0; };
+  /** -1 … 1 */
+  T.read = () => { const v = roll(); if (v === null) return 0; const a = v - zero, m = Math.abs(a); return m < DEAD ? 0 : Math.sign(a) * Math.min(1, (m - DEAD) / (LOCK[T.sens] - DEAD)) ** 1.2; };
+  T.setMode = m => { T.mode = m; LS.set('ctl', m); T.changed?.(); }; T.setSens = s => { T.sens = s; LS.set('sens', s); };
+  return T;
+}

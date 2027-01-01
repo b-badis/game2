@@ -9,6 +9,18 @@ export const U = {
   uFog: { value: C(.6, .7, .7) }, uFogD: { value: new T.Vector3(40, 300, .95) }, uHor: { value: C(.7, .75, .78) }, uZen: { value: C(.45, .52, .6) },
   uWet: { value: .5 }, uSnow: { value: 0 }, uNight: { value: 0 }, uLampP: { value: [V3(0, -99, 0), V3(0, -99, 0), V3(0, -99, 0), V3(0, -99, 0)] }, uLampC: { value: C(1, .5, .16) },
 };
+const BLANK = (() => { const t = new T.DataTexture(new Uint8Array([120, 140, 160, 0]), 1, 1); t.needsUpdate = true; return t; })();
+Object.assign(U, { uShA: { value: null }, uShB: { value: null }, uShMA: { value: new T.Matrix4() }, uShMB: { value: new T.Matrix4() }, uShOn: { value: 0 }, uEnv: { value: BLANK }, uEnvT: { value: C(1, 1, 1) } });
+/** sunlight reaching a point: a wide map for the scenery, a fine one for everything that moves */
+const SHADOW = `
+uniform highp sampler2DShadow uShA,uShB; uniform mat4 uShMA,uShMB; uniform float uShOn;
+float sunlit(vec3 w,vec3 n){ if(uShOn<.5) return 1.; float s=1.; vec3 q=(uShMA*vec4(w+n*.09,1.)).xyz; vec2 e=abs(q.xy-.5);
+if(max(e.x,e.y)<.5&&q.z<1.){ q.z-=.0006; float t=1./2048.; float k=texture(uShA,q+vec3(-.6,-1.3,0.)*t)+texture(uShA,q+vec3(1.3,-.6,0.)*t)+texture(uShA,q+vec3(.6,1.3,0.)*t)+texture(uShA,q+vec3(-1.3,.6,0.)*t); s=mix(k*.25,1.,smoothstep(.40,.5,max(e.x,e.y))); }
+q=(uShMB*vec4(w+n*.03,1.)).xyz; e=abs(q.xy-.5); if(max(e.x,e.y)<.5&&q.z<1.){ q.z-=.0008; float t=1./1024.; float k=texture(uShB,q+vec3(-.8,-.5,0.)*t)+texture(uShB,q+vec3(.8,-.3,0.)*t)+texture(uShB,q+vec3(0.,.9,0.)*t); s*=mix(k/3.,1.,smoothstep(.42,.5,max(e.x,e.y))); } return s; }`;
+/** what shiny things mirror: sky, the region's horizon, the ground */
+const ENV = `
+uniform sampler2D uEnv; uniform vec3 uEnvT;
+vec3 envc(vec3 d,vec3 gnd){ float h=d.y/max(.05,length(d.xz)); vec4 b=texture2D(uEnv,vec2(abs(fract(atan(d.x,-d.z)/4.5+.25)*2.-1.),clamp((h*1100.+840.)/1237.,0.,1.))); vec3 s=mix(skyc(vec3(d.x,abs(d.y),d.z)),b.rgb*uEnvT,b.a*.85); return mix(gnd,s,smoothstep(-.10,.06,d.y)); }`;
 export const BEND = `
 uniform vec2 uBend; uniform float uCamZ,uFree;
 float far(vec4 w){ return mix(uCamZ-w.z,distance(w.xyz,cameraPosition),uFree); }
@@ -29,10 +41,10 @@ export function tex(name, srgb = true, rep = true, aniso = 4) {
 
 /** Surface material. o: map, nmap, map2 (terrain blend by colour.a), alpha, prop (gloss in colour.a), box (box-projected map), glow, uv scale, wind */
 export function surf(o = {}) {
-  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost']) if (o[k]) d[k.toUpperCase()] = 1;
+  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost', 'road']) if (o[k]) d[k.toUpperCase()] = 1;
   return new T.ShaderMaterial({
-    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost), alphaToCoverage: !!o.alpha,
-    uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uFlash: { value: 0 } },
+    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost || o.road), depthWrite: !o.road, polygonOffset: !!o.road, polygonOffsetFactor: -1, polygonOffsetUnits: -1, alphaToCoverage: !!o.alpha,
+    uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uRoad: { value: new T.Vector4(0, 0, 0, 0) }, uDust: { value: C(.5, .4, .25) }, uFlash: { value: 0 } },
     vertexShader: `${BEND}
 attribute vec4 acol; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY; uniform float uTime,uS;
 #ifdef BOX
@@ -57,8 +69,8 @@ float k=acol.a; w.x+=k*(sin(uTime*1.7+w.z*.35+w.x*.2)*.10+sin(uTime*3.9+w.z*1.3)
 w.z+=acol.a*(sin(uTime*2.6+w.x*1.3)*.16+sin(uTime*4.1+w.x*3.)*.05);
 #endif
 vY=w.y; vN=mat3(m)*n; vW=w.xyz; w=bend(w); vec4 v=viewMatrix*w; gl_Position=projectionMatrix*v; }`,
-    fragmentShader: `${SKY}${FOG}
-uniform sampler2D map,nmap,map2; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
+    fragmentShader: `${SKY}${FOG}${SHADOW}${ENV}
+uniform sampler2D map,nmap,map2; uniform vec4 uRoad; uniform vec3 uDust; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
 #ifdef BOX
 varying vec3 vL,vLN;
 #endif
@@ -73,6 +85,14 @@ a=texture2D(map,vUv);
 a.a=(a.a-.42)/max(fwidth(a.a),.0001)+.5; if(a.a<.3) discard; a.rgb*=vC.rgb;
 #elif defined(MAP2)
 vec3 b=texture2D(map2,vUv*.7).rgb; float q=clamp((vC.a-.5)*3.2+.5+(dot(a.rgb,vec3(1.2))-.35)*.9,0.,1.); a.rgb=mix(b,a.rgb*mix(.72,1.15,texture2D(map,vUv*.11).g*3.),q)*vC.rgb;
+#elif defined(ROAD)
+{ vec2 m=vUv/.3; float x=m.x,ax=abs(x),big=.35+(texture2D(map,m*.021,3.).g-.150)*3.2,mid=.35+(texture2D(map,m*.083+.4,2.).g-.150)*2.2,fine=a.g*2.33; // x across, y along, in metres
+float w=(texture2D(map,vec2(.3,m.y*.006),4.).g-.15)*9.; float rut=exp(-pow((abs(x-w)-1.05)/.42,2.))*.8+exp(-pow((abs(x-3.6+w)-1.)/.38,2.))*.55+exp(-pow((abs(x+3.5+w)-1.)/.38,2.))*.55; rut*=smoothstep(.15,.5,mid+.1);
+float e=smoothstep(5.0,7.3,ax+(mid-.35)*4.+(big-.35)*3.);
+vec3 asph=vec3(.20,.195,.19)*(.45+1.35*fine)*mix(.78,1.2,smoothstep(.2,.55,big)); float patch_=smoothstep(.50,.53,big+mid*.25); asph*=1.-.28*patch_; asph*=1.-.35*rut;
+float line=(smoothstep(.10,.06,abs(x))*step(fract(m.y/9.),.38)+smoothstep(.07,.04,abs(ax-6.55)))*smoothstep(.20,.36,fine+mid*.3); asph=mix(asph,vec3(.74,.72,.66),line*.75);
+vec3 dust=uDust*(.6+1.1*fine); a.rgb=mix(asph,dust,clamp(e*.9+.20*smoothstep(.34,.5,mid)*(1.-rut),0.,1.)); float al=1.-smoothstep(6.9,7.5,ax);
+a.rgb=mix(uDust*.30,a.rgb,uRoad.x); a.a=mix(rut*uRoad.y*(.5+fine),al,uRoad.x); gl=.25*uRoad.x; }
 #else
 a.rgb*=vC.rgb;
 #endif
@@ -99,7 +119,17 @@ up=.72; float sl=.62;
 #else
 float sl=max(0.,(dot(n,uSun)+.25)/1.25);
 #endif
-vec3 c=a.rgb*(mix(uGndC,uSkyC,up)+uSunC*sl);
+vec3 wp=vW; if(uMirror>.5) wp.y=-wp.y; vec3 gn=normalize(vN); if(!gl_FrontFacing&&uMirror<.5) gn=-gn;
+#ifdef ALPHA
+float sh=sunlit(wp,vec3(0.));
+#else
+float sh=dot(gn,uSun)>-.25?sunlit(wp,gn):1.;
+#endif
+sl*=sh;
+#if defined(MAP)&&!defined(ALPHA)&&!defined(MAP2)&&!defined(ROAD)
+a.rgb*=mix(.80,1.14,smoothstep(.15,.75,texture2D(map,vUv*.137+.31).g));
+#endif
+vec3 c=a.rgb*(mix(uGndC,uSkyC,up)*mix(.72,1.,sh)+uSunC*sl);
 float lamp=0.; for(int i=0;i<4;i++){ vec3 l=uLampP[i]-vW; float q=dot(l,l); float k=max(0.,dot(n,l)/sqrt(q)*.7+.3); lamp+=mix(k/(1.+q*.42),k*(i==3?.16:.55)/(1.+q*(i==3?.05:.10)),uNight); } c+=a.rgb*uLampC*min(lamp,.75+(1.-uNight)*9.)*(7.-3.2*uNight);
 #ifndef ALPHA
 float fr=pow(1.-max(dot(n,vd),0.),4.); vec3 r=reflect(-vd,n); vec3 hv=normalize(uSun+vd); 
@@ -108,10 +138,11 @@ float sg=.55;
 #else
 float sg=uWet*2.;
 #endif
-c+=skyc(vec3(r.x,abs(r.y),r.z))*(fr*.85+.05)*gl*clamp(up*1.6-.25,0.,1.)*sg; c+=uSunC*pow(max(dot(n,hv),0.),8.+gl*120.)*gl*gl*1.6;
+c+=skyc(vec3(r.x,abs(r.y),r.z))*(fr*.85+.05)*gl*clamp(up*1.6-.25,0.,1.)*sg; c+=uSunC*pow(max(dot(n,hv),0.),8.+gl*120.)*gl*gl*1.6*sh;
 #endif
 #ifdef PROP
 c=mix(c,a.rgb*vec3(4.6,3.2,2.2)*(1.+.12*sin(uCamZ*.8)),em);
+float pt=smoothstep(.45,.80,gl)*(1.-em); if(pt>.01){ float f5=pow(1.-max(dot(n,vd),0.),5.); c+=pt*(envc(r,(uGndC*.8+uSunC*.16*sh)*vec3(.55,.5,.44))*(.07+.80*f5)+uSunC*sh*pow(max(dot(n,hv),0.),420.)*5.); }
 float rim=pow(1.-max(dot(n,vd),0.),2.5); c+=a.rgb*uSkyC*rim*.35;
 #endif
 c=mix(c,vec3(2.2,.5,.3),uFlash); gl_FragColor=vec4(fogged(c,mix(uCamZ-vW.z,distance(vW,cameraPosition),uFree),vY),a.a);
@@ -126,7 +157,7 @@ gl_FragColor=vec4(mix(c,vec3(.25,.85,1.25),.6)*(.6+pow(1.-max(dot(n,vd),0.),2.)*
 export const fallMat = foam => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ...U, foam: { value: foam } }, vertexShader: `${BEND} attribute vec4 acol; varying float a,d; varying vec2 u; void main(){ vec4 w=modelMatrix*vec4(position,1.); a=acol.a; u=uv; d=far(w); gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `uniform sampler2D foam; uniform float uTime; uniform vec3 uSkyC,uSunC,uFog; varying float a,d; varying vec2 u; void main(){ float f=texture2D(foam,vec2(u.x*1.7,u.y*.35+uTime*.55)).g,g=texture2D(foam,vec2(u.x*3.1+.3,u.y*.6+uTime*.9)).r; vec3 c=mix(vec3(.45,.68,.72),vec3(1.),clamp(f+g*.7,0.,1.))*(uSkyC*.7+uSunC*.35); gl_FragColor=vec4(mix(c,uFog,smoothstep(60.,290.,d)),a*clamp(.5+f*.8+g*.4,0.,1.)); }` });
 /** running water on raised basins and standing waves (no mirror): colour.a = foam */
 export const poolMat = (nrm, foam) => new T.ShaderMaterial({ uniforms: { ...U, nrm: { value: nrm }, foam: { value: foam } }, vertexShader: `${BEND} attribute vec4 acol; varying vec3 vW,vN; varying float a; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; a=acol.a; gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `${SKY}${FOG} uniform sampler2D nrm,foam; uniform float uTime,uCamZ; uniform vec3 uSkyC; varying vec3 vW,vN; varying float a; void main(){ vec2 p=vW.xz; vec3 m=texture2D(nrm,p*vec2(.2,.13)+vec2(0.,uTime*.13)).xyz*2.-1.; vec3 n=normalize(normalize(vN)+vec3(m.x,0.,-m.y)*.35),vd=normalize(cameraPosition-vW); float fr=.05+.9*pow(1.-max(dot(n,vd),0.),4.); vec3 r=reflect(-vd,n); vec3 c=mix(vec3(.02,.17,.17)*uSkyC,skyc(vec3(r.x,abs(r.y),r.z)),fr); float f=texture2D(foam,p*vec2(.18,.08)+vec2(0.,uTime*.16)).g,g=texture2D(foam,p*vec2(.45,.3)+vec2(0.,uTime*.3)).r; float k=clamp(smoothstep(.75-a*.6,1.15-a*.5,f*.8+g*.55)+a*a*.35,0.,1.); c=mix(c,vec3(.9,.95,.97)*(uSkyC*.8+uSunC*.3),k*.92); gl_FragColor=vec4(fogged(c,mix(uCamZ-vW.z,distance(vW,cameraPosition),uFree),vW.y),1.); }` });
-export const shadeMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: `${BEND} attribute vec4 acol; varying float a,d; varying vec2 u; void main(){ vec4 w=modelMatrix*vec4(position,1.); a=acol.a; u=uv; d=far(w); gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `uniform float uMirror; varying float a,d; varying vec2 u; void main(){ if(uMirror>.5) discard; gl_FragColor=vec4(.015,.025,.05,a*(1.-smoothstep(.15,1.,length(u)))*(1.-smoothstep(40.,240.,d))); }` });
+export const shadeMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: `${BEND} attribute vec4 acol; varying float a,d; varying vec2 u; void main(){ vec4 w=modelMatrix*vec4(position,1.); a=acol.a; u=uv; d=far(w); gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `uniform float uMirror,uShOn; varying float a,d; varying vec2 u; void main(){ if(uMirror>.5) discard; gl_FragColor=vec4(.015,.025,.05,mix(1.,.45,uShOn)*a*(1.-smoothstep(.15,1.,length(u)))*(1.-smoothstep(40.,240.,d))); }` });
 
 /** Clouds: one tileable density texture projected on a plane, twice, lit towards the sun. */
 export function sky(cloud) {
@@ -185,6 +216,24 @@ export class Puffs {
 }
 
 /** HDR scene → bloom → speed blur, tone curve, grade, vignette. */
+/** Sun shadows. The wide map is redrawn only when the view has moved on; the fine one every frame. */
+export class Shadows {
+  constructor(r) {
+    this.r = r; const rt = n => { const d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: d, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
+    this.A = rt(2048); this.B = rt(1024); for (const k of [this.A, this.B]) { r.setRenderTarget(k); r.clear(); } r.setRenderTarget(null); /* must exist even when shadows are off: an empty shadow sampler blanks every surface */ U.uShA.value = this.A.depthTexture; U.uShB.value = this.B.depthTexture; this.ca = new T.OrthographicCamera(-58, 58, 58, -58, 1, 320); this.cb = new T.OrthographicCamera(-15, 15, 15, -15, 1, 120); this.ca.layers.set(1); this.cb.layers.set(2); this.at = V3(1e9, 0, 0); this.sun = V3(0, 0, 0);
+    const vs = 'varying vec2 u; void main(){ u=uv; vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\ngl_Position=projectionMatrix*viewMatrix*modelMatrix*w; }'; this.m = new T.ShaderMaterial({ vertexShader: vs, fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false }); this.ma = new T.ShaderMaterial({ uniforms: { map: { value: null } }, vertexShader: vs, fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ if(texture2D(map,u).a<.42) discard; gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false });
+  }
+  /** marks what casts a shadow: layer 1 scenery, 2 moving things, 3 leaves */
+  tag(o, l) { o.traverse(m => { const a = m.material; if (!m.isMesh || !a?.defines || a.transparent || !a.uniforms?.uFlash) return; if (a.defines.ALPHA) { m.layers.enable(3); this.ma.uniforms.map.value = a.uniforms.map.value; } else m.layers.enable(l); }); }
+  aim(c, M, p, n) { const s = this.sun, ext = c.right * 2, t = ext / n; c.position.copy(p).addScaledVector(s, c.far * .5); c.up.set(0, 1, 0); if (Math.abs(s.y) > .98) c.up.set(0, 0, 1); c.lookAt(p); c.updateMatrixWorld(); const q = p.clone().applyMatrix4(c.matrixWorldInverse.copy(c.matrixWorld).invert()), o = V3(0, 0, 0).applyMatrix4(c.matrixWorldInverse); void q; const dx = o.x % t, dy = o.y % t; c.position.add(V3(dx, dy, 0).applyQuaternion(c.quaternion)); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); M.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
+  /** far = point the wide map is centred on, near = the player */
+  run(scene, far, near, all) {
+    if (this.off) { U.uShOn.value = 0; this.at.x = 1e9; return; }
+    const r = this.r, auto = r.autoClear; U.uShOn.value = 1; const s = U.uSun.value, moved = this.sun.distanceToSquared(s) > 1e-6 || this.at.distanceTo(far) > 9 || all; this.sun.copy(s); r.autoClear = false; scene.overrideMaterial = this.m;
+    if (moved) { this.at.copy(far); this.aim(this.ca, U.uShMA, far, 2048); r.setRenderTarget(this.A); r.clear(); this.ca.layers.set(1); r.render(scene, this.ca); scene.overrideMaterial = this.ma; this.ca.layers.set(3); r.render(scene, this.ca); scene.overrideMaterial = this.m; }
+    this.aim(this.cb, U.uShMB, near, 1024); r.setRenderTarget(this.B); r.clear(); r.render(scene, this.cb); scene.overrideMaterial = null; r.autoClear = auto;
+  }
+}
 export class Post {
   constructor(r) {
     this.r = r; this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.q = new T.Mesh(tri); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q);
@@ -193,13 +242,13 @@ export class Post {
     this.blur = mk(`varying vec2 u; uniform sampler2D s; uniform vec2 px; void main(){ vec3 c=texture2D(s,u).rgb*.227; c+=(texture2D(s,u+px*1.385).rgb+texture2D(s,u-px*1.385).rgb)*.316; c+=(texture2D(s,u+px*3.23).rgb+texture2D(s,u-px*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }`, { s: { value: null }, px: { value: new T.Vector2() } });
     this.fin = mk(`varying vec2 u; uniform sampler2D s,b1,b2; uniform vec2 uC; uniform float uB,uA,uR,uF,uSat; uniform vec3 uG,uFC;
 vec3 tone(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec2 d=u-uC; float r=length(d*vec2(uA,1./sqrt(uR))); float k=smoothstep(.27,.80,r)*uB; float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 c=vec3(0.); 
+void main(){ vec2 d=u-uC; float r=length(d*vec2(uA,1./sqrt(uR))); float k=smoothstep(.34,.85,r)*uB*(u.y<uC.y?.45:1.); float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 c=vec3(0.); 
 #if TAPS>1
 for(int i=0;i<TAPS;i++) c+=min(texture2D(s,u-d*k*(float(i)+j)/float(TAPS)).rgb,vec3(20.)); c/=float(TAPS);
 #else
 c=texture2D(s,u).rgb;
 #endif
-c+=texture2D(b1,u).rgb*.38+texture2D(b2,u).rgb*.42; c=tone(c*uG); float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.28); c*=1.-.42*smoothstep(.38,1.05,length((u-.5)*vec2(.85,1.15))*1.25); c=mix(c,uFC,uF); c=pow(c,vec3(1./2.2)); gl_FragColor=vec4(c+(j-.5)*.012,1.); }`, { s: { value: null }, b1: { value: null }, b2: { value: null }, uC: { value: new T.Vector2(.5, .52) }, uB: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uF: { value: 0 }, uFC: { value: C(1, 1, 1) }, uG: { value: V3(1, 1, 1) }, uSat: { value: 1.08 } });
+c+=texture2D(b1,u).rgb*.38+texture2D(b2,u).rgb*.42; c=tone(c*uG*.86); float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.28); c*=1.-.42*smoothstep(.38,1.05,length((u-.5)*vec2(.85,1.15))*1.25); c=mix(c,uFC,uF); c=pow(c,vec3(1./2.2)); gl_FragColor=vec4(c+(j-.5)*.012,1.); }`, { s: { value: null }, b1: { value: null }, b2: { value: null }, uC: { value: new T.Vector2(.5, .52) }, uB: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uF: { value: 0 }, uFC: { value: C(1, 1, 1) }, uG: { value: V3(1, 1, 1) }, uSat: { value: 1.14 } });
     this.fin.defines = { TAPS: 6 };
   }
   size(w, h, ms) {

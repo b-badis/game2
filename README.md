@@ -27,7 +27,8 @@ French, English and Arabic follow the phone's language.
 
 Three-lap races against seven rivals on nine closed circuits, from the switchbacks of Aïn Draham to the medina by night.
 
-- **Drive:** the ride accelerates by itself. Drag to steer, keep your finger in a bend to drift, let go for a turbo; the longer the drift, the stronger the turbo. Pull down to brake, then reverse. In the air, swipe up for a trick. On a keyboard: arrows, space to attack, R to look behind.
+- **Drive:** lean the phone like a steering wheel and hold the green pedal (right thumb). The left thumb attacks; the small button brakes, then reverses. Lean all the way in a bend to drift, straighten up for a turbo; the longer the drift, the stronger the turbo. Press the pedal at GO for a quick start, and in the air for a trick. The way the phone is held during the countdown counts as straight ahead.
+- **Finger steering** is still there (Controls, on the race screen or in the pause): the ride goes by itself, drag to steer, pull down to brake, swipe up in the air for a trick. It is also used when there is no motion sensor. Sensitivity is set in the pause. On a keyboard: arrows, space to attack, R to look behind.
 - **Rides:** skateboard, yellow taxi, moped, camel, Roman chariot, louage. They differ in speed, start, turning and weight. Lanterns unlock and upgrade them.
 - **Attacks:** harissa, watermelon, olive oil, jasmine, khamsa, and a sandstorm for those who are far behind.
 - **Cups:** North, Coast and Desert, at three speeds. Single races keep the best lap of each circuit.
@@ -60,4 +61,4 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 `tools/` regenerates the art (Python with `bpy`, numpy, scipy, Pillow): `textures.py`, `ashlar.py`, `cliff.py`, `plants.py`,
 `facades_tn.py`, `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `icons.js`, then `pack.py`. Tests need the local server above and
 Playwright: `tools/soak.js` (autopilot runs), `tools/ui.js` (touch interface), `tools/acts.js` (each signature ride), `tools/sound.js` (music levels),
-`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens), `tools/shot.js` and `tools/gp.js` (screenshots).
+`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/quality.js` (all picture qualities show the same scene), `tools/shot.js` and `tools/gp.js` (screenshots).

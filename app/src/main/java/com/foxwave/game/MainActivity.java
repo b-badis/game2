@@ -6,10 +6,15 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
+import android.view.Surface;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -30,6 +35,7 @@ import java.util.Collections;
 public class MainActivity extends Activity {
     private static final String HOST = "foxwave.invalid"; // reserved name: every request is answered from assets
     private WebView web;
+    private final Tilt tilt = new Tilt();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -75,6 +81,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Share(), "AndroidShare");
+        web.addJavascriptInterface(tilt, "AndroidTilt");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -110,6 +117,74 @@ public class MainActivity extends Activity {
                     // no app can send text
                 }
             });
+        }
+    }
+
+    /** How far the phone leans to the right, in degrees; the game asks for it every frame while racing. */
+    private final class Tilt implements SensorEventListener {
+        private static final float NONE = 999;
+        private volatile float roll = NONE;
+        private boolean flipped; // held upside down (sensorPortrait)
+        private int count;
+        private boolean wanted;
+        private final float[] g = new float[3];
+
+        private SensorManager manager() {
+            return (SensorManager) getSystemService(SENSOR_SERVICE);
+        }
+
+        private Sensor sensor() {
+            Sensor s = manager().getDefaultSensor(Sensor.TYPE_GRAVITY);
+            return s != null ? s : manager().getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
+
+        @JavascriptInterface
+        public boolean start() {
+            if (sensor() == null) return false;
+            runOnUiThread(() -> {
+                wanted = true;
+                listen(true);
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                wanted = false;
+                listen(false);
+            });
+        }
+
+        @JavascriptInterface
+        public float roll() {
+            return roll;
+        }
+
+        @SuppressWarnings("deprecation")
+        void listen(boolean on) {
+            manager().unregisterListener(this);
+            roll = NONE;
+            if (!on || !wanted) return;
+            count = 0;
+            manager().registerListener(this, sensor(), SensorManager.SENSOR_DELAY_GAME);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void onSensorChanged(SensorEvent e) {
+            if (count++ % 25 == 0) flipped = getWindowManager().getDefaultDisplay().getRotation() == Surface.ROTATION_180;
+            float k = roll == NONE || e.sensor.getType() == Sensor.TYPE_GRAVITY ? 1 : .22f; // the raw accelerometer also feels shakes
+            for (int i = 0; i < 3; i++) g[i] += (e.values[i] - g[i]) * k;
+            double n = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+            if (n < 1) return;
+            double a = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -g[0] / n))));
+            roll = (float) (flipped ? -a : a);
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor s, int accuracy) {
+            // not needed
         }
     }
 
@@ -166,6 +241,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        tilt.listen(false);
         web.evaluateJavascript("window.onAndroidPause&&onAndroidPause()", null);
         web.onPause();
         super.onPause();
@@ -175,11 +251,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        tilt.listen(true);
         web.evaluateJavascript("window.onAndroidResume&&onAndroidResume()", null);
     }
 
     @Override
     protected void onDestroy() {
+        tilt.stop();
         web.destroy();
         super.onDestroy();
     }

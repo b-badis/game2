@@ -1,5 +1,5 @@
 // Foxwave: track, rider physics, obstacles, camera and interface.
-import { T, U, V3, C, surf, tex, pending, sky, backdrop, water, Puffs, Post, props, WAKE } from './gfx.js';
+import { Shadows, T, U, V3, C, surf, tex, pending, sky, backdrop, water, Puffs, Post, props, WAKE } from './gfx.js';
 import { L, WORLDS, build, materials, M, ss, mix, Geo, rnd } from './world.js';
 import { Hero } from './hero.js';
 import { rug } from './tunisia.js';
@@ -14,14 +14,16 @@ import * as mt from './meta.js';
 import { ui } from './ui.js';
 import { makeGP } from './gp.js';
 import { gpui } from './gpui.js';
+import { makeTilt } from './tilt.js';
 const { LS } = mt;
 const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), R = Math.random;
 let ren; try { ren = new T.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); } catch (e) { $('load').textContent = t.err; throw e; }
 ren.outputColorSpace = T.LinearSRGBColorSpace; ren.toneMapping = T.NoToneMapping; ren.autoClear = true; ren.info.autoReset = false;
-const scene = new T.Scene(), root = new T.Group(), cam = new T.PerspectiveCamera(64, 1, .3, 3200), post = new Post(ren); scene.add(root); scene.matrixWorldAutoUpdate = true;
+const scene = new T.Scene(), root = new T.Group(), cam = new T.PerspectiveCamera(64, 1, .3, 3200), post = new Post(ren), sun = new Shadows(ren); scene.add(root); scene.matrixWorldAutoUpdate = true;
 // quality: [pixel ratio cap, msaa, mirror, blur taps]
-const QL = [[.75, 0, 0, 1], [1, 2, 1, 4], [1.35, 4, 1, 6], [2, 4, 1, 8]]; let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : LS.get('auto', 2), W = 1, HH = 1;
-function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr); W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
+const QL = [[1, 0, 0, 1], [1.35, 2, 0, 4], [1.75, 4, 1, 4], [2.5, 4, 1, 6]]; const tilt = makeTilt(LS); let bar = 4, good = 0;
+let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : LS.get('auto2', 2), W = 1, HH = 1;
+function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr); sun.off = ql < 1; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
 addEventListener('resize', resize);
 
 let blob, P, hero, wat, puffs, skyM, bd = {}, W0 = null, wi = 0, loop = 0, ready = false, acts, life, ghost, LK, seed = 1, rec = null, gho = null, rw = rnd(1);
@@ -32,7 +34,7 @@ let segs = [], chunks = [], obs = [], ups = [], rows = 0, lastKind = '';
 function segAt(s) { return segs.find(q => s < q.b) || segs[segs.length - 1]; }
 /** puts the light of a region and time of day into the materials */
 function lit(k, w) {
-  U.uSun.value.copy(k.sun).normalize(); for (const [n, v] of [['uSunC', k.sunC], ['uSkyC', k.sky], ['uGndC', k.gnd], ['uFog', k.fog], ['uHor', k.hor], ['uZen', k.zen], ['uFogD', k.fogD]]) U[n].value.copy(v); U.uWet.value = k.wet; U.uSnow.value = mood.snow; U.uNight.value = mood.night; U.uLampC.value.setRGB(k.lamp, k.lamp * .5, k.lamp * .16); bd[w.id].material.uniforms.uTint.value.copy(k.tint); skyM.material.uniforms.uCl.value.set(...k.cloud, 0); const u = wat.userData.u; u.uDeep.value.copy(k.deep); u.uShal.value.copy(k.shal); u.uRap.value = k.rap; u.uHalf.value = w.half; u.uFlow.value = k.flow; post.fin.uniforms.uG.value.copy(k.grade); for (const n in bd) bd[n].visible = n === w.id; }
+  U.uSun.value.copy(k.sun).normalize(); for (const [n, v] of [['uSunC', k.sunC], ['uSkyC', k.sky], ['uGndC', k.gnd], ['uFog', k.fog], ['uHor', k.hor], ['uZen', k.zen], ['uFogD', k.fogD]]) U[n].value.copy(v); U.uWet.value = k.wet; U.uSnow.value = mood.snow; U.uNight.value = mood.night; U.uLampC.value.setRGB(k.lamp, k.lamp * .5, k.lamp * .16); bd[w.id].material.uniforms.uTint.value.copy(k.tint); U.uEnv.value = bd[w.id].material.uniforms.map.value; U.uEnvT.value.copy(k.tint); skyM.material.uniforms.uCl.value.set(...k.cloud, 0); const u = wat.userData.u; u.uDeep.value.copy(k.deep); u.uShal.value.copy(k.shal); u.uRap.value = k.rap; u.uHalf.value = w.half; u.uFlow.value = k.flow; post.fin.uniforms.uG.value.copy(k.grade); for (const n in bd) bd[n].visible = n === w.id; }
 function enter(i) {
   for (const c of chunks) free(c); chunks = []; for (const o of obs) drop(o); obs = []; ups.length = 0; wi = i; W0 = WORLDS[i]; const k = LK = light(W0.look, W0.id, G.mode === 'menu' || !ready ? 0 : G.sites - 1); G.base = (G.base || 0) + (G.mode === 'menu' || !ready || G.fresh ? 0 : G.end || 0); G.fresh = 0; segs = []; let a = 0; for (const [n, l, kind, act] of W0.seq) { segs.push({ n, a, b: a + l, k: kind || n, act }); a += l; } G.end = a; G.s = 0; rows = 46; W0.end = a; G.surf = 'surf'; G.y = 0; G.vy = 0; G.air = false; G.fly = false; G.mode2 = 'surf';
   gq = play_() ? [.13, .56, .97].map((f, i) => ({ d: Math.round(Math.min(a * f, a - 45)), i })) : []; if (banner) { banner.position.z = -95; const rd = segAt(95).n === 'road' && !W0.sand; banner.children[1].position.x = -(banner.children[2].position.x = rd ? 4.75 : 8.2); banner.children[0].scale.x = rd ? 1 : 1.25; banner.children[3].scale.x = rd ? 1 : 1.73; sign(i); banner.visible = G.mode !== 'menu'; } acts?.enter(i, segs, seed + G.base, !play_()); life?.reset(W0.id);
@@ -40,7 +42,7 @@ function enter(i) {
   portal.position.z = -a; let z = 0; while (z < a) { const q = segs.find(q => q.n === 'fly' && q.a === z); z += L; } ramps.forEach((r, j) => { const f = segs.filter(q => q.n === 'fly')[j]; r.visible = !!f; if (f) { r.position.z = -f.a; r.scale.x = (segAt(f.a - 1).n === 'road' ? (W0.sand ? 6.5 : 4.95) : W0.look.lim + 1.5); r.userData.b = f.a; } });
 }
 const freeL = new Map();
-function take(proto) { const l = freeL.get(proto) || []; const o = l.pop() || proto.clone(); o.userData = { proto, lamps: proto.userData.lamps }; o.visible = true; root.add(o); return o; }
+function take(proto) { const l = freeL.get(proto) || []; const o = l.pop() || proto.clone(); o.userData = { proto, lamps: proto.userData.lamps }; o.visible = true; if (!o.tagged) { sun.tag(o, 1); o.tagged = 1; } root.add(o); return o; }
 function free(c) { root.remove(c.o); const p = c.o.userData.proto; if (!freeL.has(p)) freeL.set(p, []); freeL.get(p).push(c.o); }
 function stream() {
   const a = Math.floor((G.s - 14) / L), b = Math.floor((G.s + 292) / L); while (chunks.length && chunks[0].i < a) free(chunks.shift()); let n = chunks.length ? chunks[chunks.length - 1].i + 1 : Math.max(-1, a);
@@ -179,6 +181,7 @@ function update(dt) {
 }
 const spawnM = new T.Object3D(), camT = V3(0, 0, 0);
 function draw() {
+  for (const o of root.children) if (!o.tagged) sun.tag(o, 2); sun.run(scene, V3(0, 0, -G.s - 42), V3(G.x, G.y, -G.s - 6));
   const u = wat.userData.u, mir = QL[ql][2] && segAt(G.s).n !== 'road'; ren.info.reset(); cam.updateMatrixWorld(); wat.visible = segAt(G.s - 20).n !== 'road' || segAt(G.s + 290).n !== 'road';
   if (mir) { root.scale.y = -1; U.uMirror.value = 1; const w = wat.visible; wat.visible = puffs.mesh.visible = false; for (const r of chunks) if (r.i * L > G.s + 200) r.o.visible = false; if (ql < 2) for (const r of chunks) for (const m of r.o.children) if (m.userData.small) m.visible = false; ren.setRenderTarget(post.mirror); ren.render(scene, cam); for (const r of chunks) { r.o.visible = true; if (ql < 2) for (const m of r.o.children) m.visible = true; } root.scale.y = 1; U.uMirror.value = 0; wat.visible = w; puffs.mesh.visible = true; u.mir.value = post.mirror.texture; } u.uMir.value = mir ? 1 : 0;
   ren.setRenderTarget(post.scene); ren.render(scene, cam); post.run();
@@ -202,31 +205,31 @@ function play(g) { gho = g && g.pts ? g : null; if (!gho) { if (!LS.get('story',
 function over() { G.mode = 'over'; const sc = Math.floor(G.sc), b = LS.get('best', 0), x0 = mt.D.xp; if (sc > b) LS.set('best', sc); mt.earn(G.lan - (G.banked || 0)); G.banked = G.lan; mt.runEnd(sc - (G.xpd || 0)); G.xpd = sc; from = wi; LS.set('site', wi); ui.site(wi); snd.fx('over'); goalT = 0; ui.act(-1); ui.ghost(null); if (rec?.n > 5) { const c = rec.code(sc); LS.set('gl', c); if (sc > b) LS.set('gb', c); } ui.over({ gh: gho?.score, sc, best: Math.max(sc, b), rec: sc > b, dist: Math.floor(G.dist), lan: G.lan, x0, cost }); if (mt.beads() === 8 && !mt.D.end) { mt.D.end = 1; mt.flush(); ui.open('fin'); } }
 /** carries on from the same place for some lanterns; dearer each time */
 function goOn() { if (G.mode !== 'over' || !mt.spend(cost)) return; cost *= 2; Object.assign(G, { mode: 'play', hp: 2, inv: 3, v: 11, vx: 0, y: 0, vy: 0, air: false, sunk: false, slow: 1, flash: .8, wi: undefined, clean: G.dist, cam: 0, sw: null }); hero.flip = 0; for (let i = obs.length - 1; i >= 0; i--) if (obs[i].d < G.s + 50 && !obs[i].free) { drop(obs[i]); obs.splice(i, 1); } hearts(); streak(0); ui.mult(1); ui.show('play'); if (acts.S.on && !acts.S.over) ui.act(wi, 1); last = 0; }
-function setPause(p) { if (p && G.mode === 'gp') { if (gp.S.told) return; G.mode = 'pause'; snd.pause(true); ui.show('pause'); return; } if (!p && G.mode === 'pause' && gp.S.on) { G.mode = 'gp'; snd.pause(false); ui.show('race'); last = 0; return; } if (p && G.mode === 'play') { G.mode = 'pause'; snd.pause(true); ui.show('pause'); } else if (!p && G.mode === 'pause') { G.mode = 'play'; snd.pause(false); ui.show('play'); last = 0; } }
+function setPause(p) { if (p && G.mode === 'gp') { if (gp.S.told) return; gp.gas(0); gp.brake(0); tilt.stop(); G.mode = 'pause'; snd.pause(true); ui.show('pause'); return; } if (!p && G.mode === 'pause' && gp.S.on) { G.mode = 'gp'; tilt.start(); snd.pause(false); ui.show('race'); last = 0; return; } if (p && G.mode === 'play') { G.mode = 'pause'; snd.pause(true); ui.show('pause'); } else if (!p && G.mode === 'pause') { G.mode = 'play'; snd.pause(false); ui.show('play'); last = 0; } }
 const bankRun = () => { if (G.mode === 'pause' && !gp?.S.on) { mt.earn(G.lan - (G.banked || 0)); G.banked = G.lan; mt.flush(); } };
-function toMenu() { bankRun(); gp?.exit(); delete document.body.dataset.gp; snd.pause(false); ui.tut(-1); Object.assign(G, { mode: 'menu', wi: undefined, sunk: false, inv: 0, air: false, fly: false, tut: -1, mg: 0, v: 5, mc: 1, cf: 0, boost: 0, cam: 0, sw: null, storm: 0, y: 0, deck: null }); gho = null; goalT = 0; ui.act(-1); ui.ghost(null); hero.flip = 0; camT.set(0, 0, 0); view(from); ui.site(from); ui.menu(); ui.show('menu'); last = 0; }
+function toMenu() { tilt.stop(); bankRun(); gp?.exit(); delete document.body.dataset.gp; snd.pause(false); ui.tut(-1); Object.assign(G, { mode: 'menu', wi: undefined, sunk: false, inv: 0, air: false, fly: false, tut: -1, mg: 0, v: 5, mc: 1, cf: 0, boost: 0, cam: 0, sw: null, storm: 0, y: 0, deck: null }); gho = null; goalT = 0; ui.act(-1); ui.ghost(null); hero.flip = 0; camT.set(0, 0, 0); view(from); ui.site(from); ui.menu(); ui.show('menu'); last = 0; }
 const btn = (id, f) => $(id).addEventListener('click', f); btn('go', () => play()); btn('re', () => gho ? play(gho) : play()); btn('md', () => { ui.mood(cycle()); snd.fx('ui'); view(from); G.flash = .6; }); btn('pz', () => setPause(true)); btn('ct', () => setPause(false)); btn('hm', toMenu); btn('hm2', toMenu); btn('gon', goOn); btn('skip', endTut);
-let sound = LS.get('snd', true); const lab = () => { $('gq').textContent = `${t.g} : ${qset < 0 ? t.auto : t.q[qset]}`; $('sq').textContent = `${t.s} : ${sound ? t.yes : t.no}`; }; btn('gq', () => { qset = qset >= 3 ? -1 : qset + 1; LS.set('q', qset); ql = qset < 0 ? LS.get('auto', 2) : qset; resize(); lab(); if (G.mode === 'pause') (gp.S.on ? gp : { draw }).draw(); }); btn('sq', () => { sound = !sound; LS.set('snd', sound); snd.mute(!sound); lab(); }); snd.mute(!sound); lab();
+let sound = LS.get('snd', true); const lab = () => { $('gq').textContent = `${t.g} : ${qset < 0 ? t.auto : t.q[qset]}`; $('sq').textContent = `${t.s} : ${sound ? t.yes : t.no}`; }; btn('gq', () => { qset = qset >= 3 ? -1 : qset + 1; LS.set('q', qset); ql = qset < 0 ? LS.get('auto2', 2) : qset; bar = 4; resize(); lab(); if (G.mode === 'pause') (gp.S.on ? gp : { draw }).draw(); }); btn('sq', () => { sound = !sound; LS.set('snd', sound); snd.mute(!sound); lab(); }); snd.mute(!sound); lab();
 document.addEventListener('visibilitychange', () => { if (document.hidden) { setPause(true); snd.pause(true); } else if (G.mode !== 'pause') snd.pause(false); last = 0; });
 window.onAndroidPause = () => { setPause(true); snd.pause(true); }; window.onAndroidResume = () => { if (G.mode !== 'pause') snd.pause(false); last = 0; }; window.onAndroidBack = () => { if (ui.back()) return 'stay'; if (G.mode === 'load') return 'stay'; if (G.mode === 'gp') { gp.S.told ? toMenu() : setPause(true); return 'stay'; } if (G.mode === 'play') { setPause(true); return 'stay'; } if (G.mode === 'pause' || G.mode === 'over') { toMenu(); return 'stay'; } return 'exit'; };
 ui.init({ play: () => play(), race, send, last: () => LS.get('gl', ''), bestRun: () => LS.get('gb', ''), pick: pickSite, start: i => { if (G.mode !== 'menu') { from = i; LS.set('site', i); toMenu(); } pickSite(i); }, dress: () => hero.dress(mt.OUTFITS[mt.D.fit]), fx: n => { snd.start(); snd.fx(n); } }); mt.onNews((a, b, n) => { ui.news(a, b, n); snd.fx('ring'); });
 // ---------------------------------------------------------------- grand prix
 let gp; const FAR = [150, 200, 250, 320];
 function makeRaces() {
-  gp = makeGP({ P, G, puffs, cam, root, scene, ren, post, skyM, bd, wat, cv: $('c'), t, say, buzz, pop: (s, l) => ui.pop(s, l), far: () => FAR[ql], playing: () => G.mode === 'gp', item: k => gpui.item(k), coins: n => gpui.coins(n), count: n => gpui.count(n), hud: (...a) => gpui.hud(...a),
+  gp = makeGP({ tilt, P, G, puffs, cam, root, scene, ren, post, sun, skyM, bd, wat, cv: $('c'), t, say, buzz, pop: (s, l) => ui.pop(s, l), far: () => FAR[ql], playing: () => G.mode === 'gp', item: k => gpui.item(k), coins: n => gpui.coins(n), count: n => gpui.count(n), hud: (...a) => gpui.hud(...a),
     light: (w, night) => { const m = mood.mode; if (night) mood.mode = 'night'; const k = light(WORLDS[w].look, WORLDS[w].id, 0); mood.mode = m; lit(k, WORLDS[w]); }, result: (o, r) => { if (G.mode !== 'gp') return; gpui.result(o, r); ui.show('res'); mt.ev('lan', r.lan); } });
-  gpui.init({ fx: n => { snd.start(); snd.fx(n); }, use: () => G.mode === 'gp' && gp.use(), look: v => gp.look(v), race: startRace, home: () => { toMenu(); ui.open('gp'); } });
+  gpui.init({ fx: n => { snd.start(); snd.fx(n); }, use: () => G.mode === 'gp' && gp.use(), look: v => gp.look(v), gas: v => gp.gas(v), brake: v => gp.brake(v), tilt, race: startRace, home: () => { toMenu(); ui.open('gp'); } });
 }
 let lastRace = null; async function startRace(i, o) {
-  if (G.mode === 'load') return; lastRace = [i, o]; snd.start(); snd.pause(false); G.mode = 'load'; document.body.dataset.gp = 1; $('bar').style.width = '0'; ui.show('load'); const tick = p => { $('bar').style.width = 8 + p * 90 + '%'; return new Promise(r => setTimeout(r)); }; await tick(0); await gp.load(i, { ...o, hint: !LS.get('gpt', 0) }, tick); G.shake = 0; G.flash = .8; gpui.start(gp); gp.update(.016); gp.draw(); G.mode = 'gp'; ui.show('race'); last = 0; if (Q.has('bot')) gp.bot = 1;
+  if (G.mode === 'load') return; lastRace = [i, o]; tilt.start(); tilt.fresh(); snd.start(); snd.pause(false); G.mode = 'load'; document.body.dataset.gp = 1; $('bar').style.width = '0'; ui.show('load'); const tick = p => { $('bar').style.width = 8 + p * 90 + '%'; return new Promise(r => setTimeout(r)); }; await tick(0); await gp.load(i, { ...o, hint: !LS.get('gpt', 0) }, tick); G.shake = 0; G.flash = .8; gpui.start(gp); gp.update(.016); gp.draw(); G.mode = 'gp'; ui.show('race'); last = 0; if (Q.has('bot')) gp.bot = 1;
 }
-btn('pz2', () => setPause(true)); btn('rst', () => startRace(...lastRace));
+tilt.changed = () => gpui.ctl(); btn('cq', () => { tilt.setMode(tilt.mode === 'tilt' ? 'touch' : 'tilt'); if (tilt.mode === 'tilt') { tilt.stop(); tilt.start(); } }); btn('nq', () => { tilt.setSens((tilt.sens + 1) % 3); gpui.ctl(); }); btn('pz2', () => setPause(true)); btn('rst', () => startRace(...lastRace));
 // ---------------------------------------------------------------- main loop
 let last = 0, acc = 0, fn = 0, ft = 0, warm = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!ready || document.hidden) return; if (!last) { last = now; return; } let dt = (now - last) / 1000; last = now; if (G.mode === 'pause' || G.mode === 'load') return;
   // automatic quality: step down when the phone cannot hold ~50 fps
-  if (qset < 0 && !Q.has('q')) { if (warm < 60) warm++; else if (dt < .2) { ft += dt; if (++fn >= 100) { if (ft / fn > .0205 && ql > 0) { ql--; LS.set('auto', ql); resize(); warm = 0; } fn = ft = 0; } } }
+  if (qset < 0 && !Q.has('q')) { if (warm < 60) warm++; else if (dt < .2) { ft += dt; if (++fn >= 100) { /* too slow: one step down and never back to that level; smooth for 15 s: try one step up */ if (ft / fn > .0205 && ql > 0) { bar = ql--; good = 0; LS.set('auto2', ql); resize(); warm = 0; } else if (ft / fn < .0178 && ++good >= 8 && ql + 1 < bar && ql < 3) { ql++; good = 0; LS.set('auto2', ql); resize(); warm = 0; } fn = ft = 0; } } }
   dt = Math.min(dt, .05); acc = dt; const n = dt > .024 ? 2 : 1; if (G.mode === 'gp') { for (let i = 0; i < n; i++) gp.update(dt / n); gp.draw(); return; } for (let i = 0; i < n; i++) update(dt / n); draw();
 }
 let ATL;
@@ -237,5 +240,5 @@ async function boot() {
   // draw every world once so nothing stalls during play
   for (const k in gemM) gemM[k].visible = true; for (let i = 0; i < WORLDS.length; i++) { enter(i); stream(); spawn(); acts.ship.visible = ghost.root.visible = true; for (const K in KIND) put(K, 0, 40); update(.016); draw(); await tick(); } G.mode = 'menu'; ui.mood(mood.mode); hero.dress(mt.OUTFITS[mt.D.fit]); ready = true; toMenu();  bar(1); requestAnimationFrame(frame); window.onerror = null; if (Q.has('go')) play();
 }
-window.__g = { race, read, where, mood, LS, get acts() { return acts; }, get life() { return life; }, get gp() { return gp; }, startRace, P: () => P, get rec() { return rec; }, get gho() { return gho; }, G, U, ren, cam, enter, update, draw, stream, spawn, view, mt, ui, get hero() { return hero; }, get obs() { return obs; }, ups, get segs() { return segs; }, set ready(v) { ready = v; }, get ready() { return ready; }, play, post, root, bd };
+window.__g = { race, read, where, mood, LS, get acts() { return acts; }, get life() { return life; }, get gp() { return gp; }, tilt, startRace, P: () => P, get rec() { return rec; }, get gho() { return gho; }, G, U, ren, cam, enter, update, draw, stream, spawn, view, mt, ui, get hero() { return hero; }, get obs() { return obs; }, ups, get segs() { return segs; }, set ready(v) { ready = v; }, get ready() { return ready; }, play, post, root, bd };
 boot().catch(e => { console.error(e); $('load').textContent = t.err + ' (' + e.message + ')'; });
