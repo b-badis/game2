@@ -7,7 +7,7 @@ export const U = {
   uTime: { value: 0 }, uBend: { value: new T.Vector2() }, uCamZ: { value: 0 }, uMirror: { value: 0 },
   uSun: { value: V3(.4, .7, .5).normalize() }, uSunC: { value: C(1, 1, 1) }, uSkyC: { value: C(1, 1, 1) }, uGndC: { value: C(.3, .3, .3) },
   uFog: { value: C(.6, .7, .7) }, uFogD: { value: new T.Vector3(40, 300, .95) }, uHor: { value: C(.7, .75, .78) }, uZen: { value: C(.45, .52, .6) },
-  uWet: { value: .5 }, uLampP: { value: [V3(0, -99, 0), V3(0, -99, 0), V3(0, -99, 0)] }, uLampC: { value: C(1, .5, .16) },
+  uWet: { value: .5 }, uSnow: { value: 0 }, uNight: { value: 0 }, uLampP: { value: [V3(0, -99, 0), V3(0, -99, 0), V3(0, -99, 0), V3(0, -99, 0)] }, uLampC: { value: C(1, .5, .16) },
 };
 export const BEND = `
 uniform vec2 uBend; uniform float uCamZ;
@@ -28,9 +28,9 @@ export function tex(name, srgb = true, rep = true, aniso = 4) {
 
 /** Surface material. o: map, nmap, map2 (terrain blend by colour.a), alpha, prop (gloss in colour.a), box (box-projected map), glow, uv scale, wind */
 export function surf(o = {}) {
-  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth']) if (o[k]) d[k.toUpperCase()] = 1;
+  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost']) if (o[k]) d[k.toUpperCase()] = 1;
   return new T.ShaderMaterial({
-    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!o.blend, alphaToCoverage: !!o.alpha,
+    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost), alphaToCoverage: !!o.alpha,
     uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uFlash: { value: 0 } },
     vertexShader: `${BEND}
 attribute vec4 acol; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY; uniform float uTime,uS;
@@ -57,7 +57,7 @@ w.z+=acol.a*(sin(uTime*2.6+w.x*1.3)*.16+sin(uTime*4.1+w.x*3.)*.05);
 #endif
 vY=w.y; vN=mat3(m)*n; vW=w.xyz; w=bend(w); vec4 v=viewMatrix*w; gl_Position=projectionMatrix*v; }`,
     fragmentShader: `${SKY}${FOG}
-uniform sampler2D map,nmap,map2; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[3],uLampC; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
+uniform sampler2D map,nmap,map2; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
 #ifdef BOX
 varying vec3 vL,vLN;
 #endif
@@ -86,13 +86,20 @@ a.rgb*=uTint;
 if(dist<90.){ vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); vec3 p2=cross(dp2,n),p1=cross(n,dp1); vec3 tt=p2*d1.x+p1*d2.x,bb=p2*d1.y+p1*d2.y; float im=inversesqrt(max(dot(tt,tt),dot(bb,bb))+1e-12); vec3 m=texture2D(nmap,vUv).xyz*2.-1.; m.xy*=uN*smoothstep(90.,30.,dist); n=normalize(tt*im*m.x+bb*im*m.y+n*m.z); }
 #endif
 if(uMirror>.5) n.y=-n.y; float up=n.y*.5+.5;
+#ifndef PROP
+#ifdef ALPHA
+a.rgb=mix(a.rgb,vec3(.80,.84,.90),uSnow*clamp(dot(a.rgb,vec3(1.5))+.18,0.,.62));
+#else
+a.rgb=mix(a.rgb,vec3(.68,.75,.87),uSnow*smoothstep(.35,.75,n.y+a.g*.25)*(.93-.58*(1.-smoothstep(2.4,4.4,abs(vW.x)))*smoothstep(.05,.45,1.-a.g*1.2)));
+#endif
+#endif
 #ifdef ALPHA
 up=.72; float sl=.62;
 #else
 float sl=max(0.,(dot(n,uSun)+.25)/1.25);
 #endif
 vec3 c=a.rgb*(mix(uGndC,uSkyC,up)+uSunC*sl);
-float lamp=0.; for(int i=0;i<3;i++){ vec3 l=uLampP[i]-vW; float q=dot(l,l); lamp+=max(0.,dot(n,l)/sqrt(q)*.7+.3)/(1.+q*.42); } c+=a.rgb*uLampC*lamp*7.;
+float lamp=0.; for(int i=0;i<4;i++){ vec3 l=uLampP[i]-vW; float q=dot(l,l); float k=max(0.,dot(n,l)/sqrt(q)*.7+.3); lamp+=mix(k/(1.+q*.42),k*(i==3?.16:.55)/(1.+q*(i==3?.05:.10)),uNight); } c+=a.rgb*uLampC*min(lamp,.75+(1.-uNight)*9.)*(7.-3.2*uNight);
 #ifndef ALPHA
 float fr=pow(1.-max(dot(n,vd),0.),4.); vec3 r=reflect(-vd,n); vec3 hv=normalize(uSun+vd); 
 #ifdef PROP
@@ -106,20 +113,26 @@ c+=skyc(vec3(r.x,abs(r.y),r.z))*(fr*.85+.05)*gl*clamp(up*1.6-.25,0.,1.)*sg; c+=u
 c=mix(c,a.rgb*vec3(4.6,3.2,2.2)*(1.+.12*sin(uCamZ*.8)),em);
 float rim=pow(1.-max(dot(n,vd),0.),2.5); c+=a.rgb*uSkyC*rim*.35;
 #endif
-c=mix(c,vec3(2.2,.5,.3),uFlash); gl_FragColor=vec4(fogged(c,uCamZ-vW.z,vY),a.a); }` });
+c=mix(c,vec3(2.2,.5,.3),uFlash); gl_FragColor=vec4(fogged(c,uCamZ-vW.z,vY),a.a);
+#ifdef GHOST
+gl_FragColor=vec4(mix(c,vec3(.25,.85,1.25),.6)*(.6+pow(1.-max(dot(n,vd),0.),2.)*1.6),.30+.5*pow(1.-max(dot(n,vd),0.),2.));
+#endif
+}` });
 }
 
 /** soft dark overlay used for ground shadows: colour.a = strength; uv far from 0 fades out */
 /** falling water: two scrolling layers of foam */
 export const fallMat = foam => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ...U, foam: { value: foam } }, vertexShader: `${BEND} attribute vec4 acol; varying float a,d; varying vec2 u; void main(){ vec4 w=modelMatrix*vec4(position,1.); a=acol.a; u=uv; d=uCamZ-w.z; gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `uniform sampler2D foam; uniform float uTime; uniform vec3 uSkyC,uSunC,uFog; varying float a,d; varying vec2 u; void main(){ float f=texture2D(foam,vec2(u.x*1.7,u.y*.35+uTime*.55)).g,g=texture2D(foam,vec2(u.x*3.1+.3,u.y*.6+uTime*.9)).r; vec3 c=mix(vec3(.45,.68,.72),vec3(1.),clamp(f+g*.7,0.,1.))*(uSkyC*.7+uSunC*.35); gl_FragColor=vec4(mix(c,uFog,smoothstep(60.,290.,d)),a*clamp(.5+f*.8+g*.4,0.,1.)); }` });
+/** running water on raised basins and standing waves (no mirror): colour.a = foam */
+export const poolMat = (nrm, foam) => new T.ShaderMaterial({ uniforms: { ...U, nrm: { value: nrm }, foam: { value: foam } }, vertexShader: `${BEND} attribute vec4 acol; varying vec3 vW,vN; varying float a; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; a=acol.a; gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `${SKY}${FOG} uniform sampler2D nrm,foam; uniform float uTime,uCamZ; uniform vec3 uSkyC; varying vec3 vW,vN; varying float a; void main(){ vec2 p=vW.xz; vec3 m=texture2D(nrm,p*vec2(.2,.13)+vec2(0.,uTime*.13)).xyz*2.-1.; vec3 n=normalize(normalize(vN)+vec3(m.x,0.,-m.y)*.35),vd=normalize(cameraPosition-vW); float fr=.05+.9*pow(1.-max(dot(n,vd),0.),4.); vec3 r=reflect(-vd,n); vec3 c=mix(vec3(.02,.17,.17)*uSkyC,skyc(vec3(r.x,abs(r.y),r.z)),fr); float f=texture2D(foam,p*vec2(.18,.08)+vec2(0.,uTime*.16)).g,g=texture2D(foam,p*vec2(.45,.3)+vec2(0.,uTime*.3)).r; float k=clamp(smoothstep(.75-a*.6,1.15-a*.5,f*.8+g*.55)+a*a*.35,0.,1.); c=mix(c,vec3(.9,.95,.97)*(uSkyC*.8+uSunC*.3),k*.92); gl_FragColor=vec4(fogged(c,uCamZ-vW.z,vW.y),1.); }` });
 export const shadeMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: `${BEND} attribute vec4 acol; varying float a,d; varying vec2 u; void main(){ vec4 w=modelMatrix*vec4(position,1.); a=acol.a; u=uv; d=uCamZ-w.z; gl_Position=projectionMatrix*viewMatrix*bend(w); }`, fragmentShader: `uniform float uMirror; varying float a,d; varying vec2 u; void main(){ if(uMirror>.5) discard; gl_FragColor=vec4(.015,.025,.05,a*(1.-smoothstep(.15,1.,length(u)))*(1.-smoothstep(40.,240.,d))); }` });
 
 /** Clouds: one tileable density texture projected on a plane, twice, lit towards the sun. */
 export function sky(cloud) {
   const m = new T.Mesh(new T.SphereGeometry(1500, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...U, cl: { value: cloud }, uCl: { value: new T.Vector4(.9, .4, 1, 0) } },
     vertexShader: `varying vec3 d; void main(){ d=position; vec4 p=modelMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `${SKY} varying vec3 d; uniform sampler2D cl; uniform vec4 uCl; uniform float uTime,uMirror;
-void main(){ vec3 v=normalize(d); v.y=abs(v.y); vec3 c=skyc(v); vec2 p=v.xz/(v.y+.10)*.10+vec2(uTime*.0012,uTime*.002); float a=texture2D(cl,p).r,b=texture2D(cl,p*2.3+.3).r; float k=a*.72+b*.28; vec2 s=uSun.xz*.014; float l=texture2D(cl,p+s).r*.72+texture2D(cl,(p+s)*2.3+.3).r*.28; float den=smoothstep(.62-uCl.x*.5,.95-uCl.x*.25,k); float li=clamp(.55+(k-l)*3.2-den*.3,0.,1.); vec3 cc=mix(uZen*uCl.y,uHor*1.25*uCl.z,li); c=mix(c,cc,den*smoothstep(.0,.16,v.y)); c=mix(uFog,c,smoothstep(.0,.13,v.y)); gl_FragColor=vec4(c,1.); }` }));
+    fragmentShader: `${SKY} varying vec3 d; uniform sampler2D cl; uniform vec4 uCl; uniform float uTime,uMirror,uNight;
+void main(){ vec3 v=normalize(d); v.y=abs(v.y); vec3 c=skyc(v); if(uNight>.01){ vec2 g=vec2(atan(v.x,v.z)*58.,v.y*64.),ce=floor(g),q=fract(g)-.5; float h=fract(sin(dot(ce,vec2(127.1,311.7)))*43758.5); vec2 o=(vec2(fract(h*71.),fract(h*193.))-.5)*.7; c+=vec3(.9,.95,1.1)*uNight*smoothstep(.075,.0,length(q-o))*step(.80,h)*(.6+.6*sin(uTime*(1.+h*3.)+h*40.))*smoothstep(.06,.3,v.y); float md=dot(v,normalize(vec3(-.16,.40,-1.))); c+=uNight*(vec3(1.5,1.45,1.25)*smoothstep(.99905,.9992,md)*(1.-.8*smoothstep(.9990,.9993,dot(v,normalize(vec3(-.135,.415,-1.)))))+vec3(.16,.20,.30)*pow(max(md,0.),90.)); } vec2 p=v.xz/(v.y+.10)*.10+vec2(uTime*.0012,uTime*.002); float a=texture2D(cl,p).r,b=texture2D(cl,p*2.3+.3).r; float k=a*.72+b*.28; vec2 s=uSun.xz*.014; float l=texture2D(cl,p+s).r*.72+texture2D(cl,(p+s)*2.3+.3).r*.28; float den=smoothstep(.62-uCl.x*.5,.95-uCl.x*.25,k); float li=clamp(.55+(k-l)*3.2-den*.3,0.,1.); vec3 cc=mix(uZen*uCl.y,uHor*1.25*uCl.z,li); c=mix(c,cc,den*smoothstep(.0,.16,v.y)); c=mix(uFog,c,smoothstep(.0,.13,v.y)); gl_FragColor=vec4(c,1.); }` }));
   m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 export function backdrop(map, arc = 2.25, h = 1237, y = -222) {

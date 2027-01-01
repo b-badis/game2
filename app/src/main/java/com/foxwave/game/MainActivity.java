@@ -2,6 +2,8 @@ package com.foxwave.game;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.media.AudioManager;
@@ -12,6 +14,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -60,7 +63,7 @@ public class MainActivity extends Activity {
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setHapticFeedbackEnabled(false);
-        web.setOnLongClickListener(v -> true);
+        web.setOnLongClickListener(v -> web.getHitTestResult().getType() != WebView.HitTestResult.EDIT_TEXT_TYPE); // long press only to paste
         web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -71,6 +74,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.addJavascriptInterface(new Share(), "AndroidShare");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -92,6 +96,21 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideBars();
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** Lets the game open the system share sheet with a run as plain text. Only the app's own pages are ever loaded. */
+    private final class Share {
+        @JavascriptInterface
+        public void text(String s) {
+            if (s == null || s.length() > 4000) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s), null));
+                } catch (ActivityNotFoundException ignored) {
+                    // no app can send text
+                }
+            });
+        }
     }
 
     private WebResourceResponse serve(String host, String path) {
