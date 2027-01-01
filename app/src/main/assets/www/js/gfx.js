@@ -41,14 +41,14 @@ export function tex(name, srgb = true, rep = true, aniso = 4) {
 
 /** Surface material. o: map, nmap, map2 (terrain blend by colour.a), alpha, prop (gloss in colour.a), box (box-projected map), glow, uv scale, wind */
 export function surf(o = {}) {
-  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost', 'road']) if (o[k]) d[k.toUpperCase()] = 1;
+  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost', 'road', 'macro', 'dirt']) if (o[k]) d[k.toUpperCase()] = k === 'macro' ? o[k].toFixed(2) : 1;
   return new T.ShaderMaterial({
     defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost || o.road), depthWrite: !o.road, polygonOffset: !!o.road, polygonOffsetFactor: -1, polygonOffsetUnits: -1, alphaToCoverage: !!o.alpha,
     uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uRoad: { value: new T.Vector4(0, 0, 0, 0) }, uDust: { value: C(.5, .4, .25) }, uFlash: { value: 0 } },
     vertexShader: `${BEND}
 attribute vec4 acol; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY; uniform float uTime,uS;
 #ifdef BOX
-varying vec3 vL,vLN;
+varying vec3 vL,vLN,vA,vB;
 #endif
 #ifdef PROP
 attribute float kind; varying vec4 vK;
@@ -65,7 +65,7 @@ mat4 m=modelMatrix*instanceMatrix;
 mat4 m=modelMatrix;
 #endif
 #ifdef BOX
-vL=p*uS; vLN=n;
+vL=p*uS; vLN=n; vA=normalize(m[0].xyz); vB=normalize(m[2].xyz);
 #endif
 vec4 w=m*vec4(p,1.);
 #ifdef ALPHA
@@ -78,7 +78,7 @@ vY=w.y; vN=mat3(m)*n; vW=w.xyz; w=bend(w); vec4 v=viewMatrix*w; gl_Position=proj
     fragmentShader: `${SKY}${FOG}${SHADOW}${ENV}
 uniform sampler2D map,nmap,map2; uniform vec4 uRoad; uniform vec3 uDust; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
 #ifdef BOX
-varying vec3 vL,vLN;
+varying vec3 vL,vLN,vA,vB;
 #endif
 #ifdef PROP
 varying vec4 vK;
@@ -89,7 +89,10 @@ void main(){ if(uMirror>.5&&vY>.03) discard;
 vec3 n=normalize(vN); if(!gl_FrontFacing&&uMirror<.5) n=-n; vec3 vd=cameraPosition-vW; float dist=length(vd); vd/=dist;
 vec4 a=vec4(1.); float gl=uGloss;
 #ifdef BOX
-vec3 bw=abs(normalize(vLN)); bw=bw*bw*bw*bw; bw/=bw.x+bw.y+bw.z; a=texture2D(map,vL.zy)*bw.x+texture2D(map,vL.xz)*bw.y+texture2D(map,vL.xy)*bw.z; a.rgb*=vC.rgb*2.2;
+vec3 bw=abs(normalize(vLN)); bw=bw*bw*bw*bw; bw/=bw.x+bw.y+bw.z; a=texture2D(map,vL.zy)*bw.x+texture2D(map,vL.xz)*bw.y+texture2D(map,vL.xy)*bw.z; a.rgb*=vC.rgb*2.2; { float av=max(.03,texture2D(map,vL.xy,12.).g); a.rgb*=mix(1.,clamp((texture2D(map,vL.zy*3.7).g*bw.x+texture2D(map,vL.xz*3.7).g*bw.y+texture2D(map,vL.xy*3.7).g*bw.z)/av,.45,1.6),.55); } // a second, finer grain
+#ifdef NMAP
+if(dist<90.){ vec3 m1=texture2D(nmap,vL.zy).xyz*2.-1.,m2=texture2D(nmap,vL.xz).xyz*2.-1.,m3=texture2D(nmap,vL.xy).xyz*2.-1.,f1=texture2D(nmap,vL.zy*3.7).xyz*2.-1.,f3=texture2D(nmap,vL.xy*3.7).xyz*2.-1.; vec3 g=vec3(m2.x*bw.y+(m3.x+f3.x*.6)*bw.z,(m1.y+f1.y*.6)*bw.x+(m3.y+f3.y*.6)*bw.z,(m1.x+f1.x*.6)*bw.x+m2.y*bw.y); n=normalize(n+(g.x*vA+vec3(0.,g.y,0.)+g.z*vB)*uN*smoothstep(90.,30.,dist)); }
+#endif
 #elif defined(MAP)
 a=texture2D(map,vUv);
 #ifdef ALPHA
@@ -106,9 +109,18 @@ vec3 dust=uDust*(.6+1.1*fine); a.rgb=mix(asph,dust,clamp(e*.9+.20*smoothstep(.34
 a.rgb=mix(uDust*.30,a.rgb,uRoad.x); a.a=mix(rut*uRoad.y*(.5+fine),al,uRoad.x); gl=.25*uRoad.x; }
 #else
 a.rgb*=vC.rgb;
+#ifdef MACRO
+{ float av=max(.03,texture2D(map,vUv,12.).g); a.rgb*=mix(1.,clamp(texture2D(map,vUv*.137+.31,2.).g/av,.55,1.45),.75*MACRO)*mix(1.,clamp(texture2D(map,vUv*.031+.17,2.).g/av,.6,1.35),.6*MACRO); }
+#endif
+#ifdef DIRT
+{ float dq=texture2D(map,vUv*.21+.6,1.).g/max(.03,texture2D(map,vUv,12.).g)-1.; a.rgb*=mix(vec3(1.),vec3(.66,.58,.47),(1.-smoothstep(-.05,.75,vY+dq*.9))*step(-.6,vY)*(1.-abs(normalize(vN).y))); }
+#endif
 #endif
 #else
 a.rgb=vC.rgb;
+#endif
+#ifdef CLOTH
+{ float px=length(fwidth(vW)),q=vW.x+vW.z; a.rgb*=1.+.20*sin(vW.y*330.)*sin(q*240.)*smoothstep(.012,.004,px)+.10*sin(vW.y*47.+sin(q*9.)*.6)*smoothstep(.06,.02,px); }
 #endif
 #ifdef PROP
 gl=vC.a; float em=step(.995,vC.a);
@@ -123,7 +135,7 @@ vec2 t2=vec2(vK.x*.8+vK.z*.45+vK.y*.25,vK.y-vK.z*.3+vK.x*.2)*21.,f2=abs(fract(t2
 if(clo>.01&&px<.006){ vec3 w=vK.xyz*900.; float t=sin(w.x+w.z*.5)*sin(w.y)*smoothstep(.0025,.0008,px),b1=n3(vK.xyz*vec3(38.,16.,38.)); a.rgb*=1.+clo*(t*.16+(b1-.5)*.22); }
 #endif
 a.rgb*=uTint;
-#ifdef NMAP
+#if defined(NMAP)&&!defined(BOX)
 if(dist<90.){ vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); vec3 p2=cross(dp2,n),p1=cross(n,dp1); vec3 tt=p2*d1.x+p1*d2.x,bb=p2*d1.y+p1*d2.y; float im=inversesqrt(max(dot(tt,tt),dot(bb,bb))+1e-12); vec3 m=texture2D(nmap,vUv).xyz*2.-1.; m.xy*=uN*smoothstep(90.,30.,dist); n=normalize(tt*im*m.x+bb*im*m.y+n*m.z); }
 #endif
 if(uMirror>.5) n.y=-n.y; float up=n.y*.5+.5;
@@ -147,7 +159,9 @@ float sh=dot(gn,uSun)>-.25?sunlit(wp,gn):1.;
 #endif
 sl*=sh;
 #if defined(MAP)&&!defined(ALPHA)&&!defined(MAP2)&&!defined(ROAD)
+#ifndef MACRO
 a.rgb*=mix(.80,1.14,smoothstep(.15,.75,texture2D(map,vUv*.137+.31).g));
+#endif
 #endif
 vec3 c=a.rgb*(mix(uGndC,uSkyC,up)*mix(.72,1.,sh)+uSunC*sl);
 float lamp=0.; for(int i=0;i<4;i++){ vec3 l=uLampP[i]-vW; float q=dot(l,l); float k=max(0.,dot(n,l)/sqrt(q)*.7+.3); lamp+=mix(k/(1.+q*.42),k*(i==3?.16:.55)/(1.+q*(i==3?.05:.10)),uNight); } c+=a.rgb*uLampC*min(lamp,.75+(1.-uNight)*9.)*(7.-3.2*uNight);
@@ -260,7 +274,7 @@ export class Post {
     const vs = `varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`, mk = (f, un) => new T.ShaderMaterial({ vertexShader: vs, fragmentShader: f, uniforms: un, depthTest: false, depthWrite: false });
     this.down = mk(`varying vec2 u; uniform sampler2D s; uniform vec2 px; uniform float th; void main(){ vec3 c=(texture2D(s,u+px*vec2(-1,-1)).rgb+texture2D(s,u+px*vec2(1,-1)).rgb+texture2D(s,u+px*vec2(-1,1)).rgb+texture2D(s,u+px).rgb)*.25; c=min(c,vec3(12.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*(th>0.?smoothstep(th,th*2.2,l):1.),1.); }`, { s: { value: null }, px: { value: new T.Vector2() }, th: { value: 0 } });
     this.blur = mk(`varying vec2 u; uniform sampler2D s; uniform vec2 px; void main(){ vec3 c=texture2D(s,u).rgb*.227; c+=(texture2D(s,u+px*1.385).rgb+texture2D(s,u-px*1.385).rgb)*.316; c+=(texture2D(s,u+px*3.23).rgb+texture2D(s,u-px*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }`, { s: { value: null }, px: { value: new T.Vector2() } });
-    this.fin = mk(`varying vec2 u; uniform sampler2D s,b1,b2; uniform vec2 uC; uniform float uB,uA,uR,uF,uSat; uniform vec3 uG,uFC;
+    this.fin = mk(`varying vec2 u; uniform sampler2D s,b1,b2,ao; uniform float uAo; uniform vec2 uC,pa; uniform float uB,uA,uR,uF,uSat; uniform vec3 uG,uFC;
 vec3 tone(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){ vec2 d=u-uC; float r=length(d*vec2(uA,1./sqrt(uR))); float k=smoothstep(.34,.85,r)*uB*(u.y<uC.y?.45:1.); float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 c=vec3(0.); 
 #if TAPS>1
@@ -268,15 +282,22 @@ for(int i=0;i<TAPS;i++) c+=min(texture2D(s,u-d*k*(float(i)+j)/float(TAPS)).rgb,v
 #else
 c=texture2D(s,u).rgb;
 #endif
-c+=texture2D(b1,u).rgb*.38+texture2D(b2,u).rgb*.42; c=tone(c*uG*.86); float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.28); c*=1.-.42*smoothstep(.38,1.05,length((u-.5)*vec2(.85,1.15))*1.25); c=mix(c,uFC,uF); c=pow(c,vec3(1./2.2)); gl_FragColor=vec4(c+(j-.5)*.012,1.); }`, { s: { value: null }, b1: { value: null }, b2: { value: null }, uC: { value: new T.Vector2(.5, .52) }, uB: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uF: { value: 0 }, uFC: { value: C(1, 1, 1) }, uG: { value: V3(1, 1, 1) }, uSat: { value: 1.14 } });
+if(uAo>0.){ float o=(texture2D(ao,u+pa*vec2(-1.,-1.)).r+texture2D(ao,u+pa*vec2(1.,-1.)).r+texture2D(ao,u+pa*vec2(-1.,1.)).r+texture2D(ao,u+pa).r)*.25; c*=mix(vec3(1.),vec3(o*o*.55+o*.45)+vec3(.05,.03,.0)*(1.-o),uAo); } c+=texture2D(b1,u).rgb*.38+texture2D(b2,u).rgb*.42; c=tone(c*uG*.86); float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.28); c*=1.-.42*smoothstep(.38,1.05,length((u-.5)*vec2(.85,1.15))*1.25); c=mix(c,uFC,uF); c=pow(c,vec3(1./2.2)); gl_FragColor=vec4(c+(j-.5)*.012,1.); }`, { s: { value: null }, b1: { value: null }, b2: { value: null }, uC: { value: new T.Vector2(.5, .52) }, uB: { value: 0 }, uA: { value: 1 }, uR: { value: 1 }, uF: { value: 0 }, uFC: { value: C(1, 1, 1) }, uG: { value: V3(1, 1, 1) }, uSat: { value: 1.05 }, ao: { value: null }, uAo: { value: 0 }, pa: { value: new T.Vector2() } });
+    /* soft darkening in corners, under eaves and where things touch the ground, read from the depth of the picture */
+    this.occ = mk(`varying vec2 u; uniform sampler2D s; uniform vec4 uP; uniform vec2 px; float dz(vec2 q){ float d=texture2D(s,q).r*2.-1.; return 2.*uP.z*uP.w/(uP.w+uP.z-d*(uP.w-uP.z)); } vec3 at(vec2 q){ float z=dz(q); return vec3((q*2.-1.)*uP.xy*z,-z); }
+void main(){ vec3 p=at(u); float z=-p.z; if(z>70.){ gl_FragColor=vec4(1.); return; } vec3 r=at(u+vec2(px.x,0.))-p,l=p-at(u-vec2(px.x,0.)),t=at(u+vec2(0.,px.y))-p,b=p-at(u-vec2(0.,px.y)); vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b)); ivec2 i=ivec2(gl_FragCoord.xy)&3; float j=float((i.x*5+i.y*9+((i.x^i.y)&1)*7)&15)/16.,o=0.,R=clamp(z*.055,.35,1.5); vec2 k=R/(uP.xy*z)*.5; k*=min(1.,.16/max(k.x,k.y));
+for(int q=0;q<9;q++){ float f=(float(q)+.35+j*.6)/9.,a=(float(q)*.382+j)*6.2832; vec3 v=at(u+vec2(cos(a),sin(a))*k*f)-p; float d=length(v)+1e-4; o+=max(0.,dot(n,v)/d-.10-z*.0012)*smoothstep(R*1.5,R*.35,d); }
+o=1.-o*2.3/9.; gl_FragColor=vec4(vec3(mix(clamp(o,0.,1.),1.,smoothstep(35.,70.,z))),1.); }`, { s: { value: null }, px: { value: new T.Vector2() }, uP: { value: new T.Vector4() } });
     this.fin.defines = { TAPS: 6 };
   }
-  size(w, h, ms) {
+  size(w, h, ms, occ) {
     for (const t of this.t || []) t.dispose(); const o = { type: T.HalfFloatType, depthBuffer: false }, a = (k) => new T.WebGLRenderTarget(Math.max(4, w / k | 0), Math.max(4, h / k | 0), o);
-    this.scene = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: ms }); this.mirror = new T.WebGLRenderTarget(w * .42 | 0, h * .42 | 0, { type: T.HalfFloatType }); this.a = a(4); this.b = a(4); this.c = a(12); this.d = a(12); this.t = [this.scene, this.mirror, this.a, this.b, this.c, this.d]; this.fin.uniforms.uA.value = Math.min(1, w / h); this.fin.uniforms.uR.value = Math.max(1, w / h);
+    this.scene = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: ms }); if (occ) { this.scene.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); this.o = new T.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false }); } else this.o = null; this.fin.uniforms.uAo.value = occ ? 1 : 0; this.mirror = new T.WebGLRenderTarget(w * .42 | 0, h * .42 | 0, { type: T.HalfFloatType }); this.a = a(4); this.b = a(4); this.c = a(12); this.d = a(12); this.t = [...(this.o ? [this.o] : []), this.scene, this.mirror, this.a, this.b, this.c, this.d]; this.fin.uniforms.uA.value = Math.min(1, w / h); this.fin.uniforms.uR.value = Math.max(1, w / h);
   }
   pass(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
-  run() {
+  /** v: the camera that took the picture */
+  run(v) {
+    if (this.o && v) { const o = this.occ.uniforms, e = v.projectionMatrix.elements; o.s.value = this.scene.depthTexture; o.px.value.set(1 / this.scene.width, 1 / this.scene.height); o.uP.value.set(1 / e[0], 1 / e[5], v.near, v.far); this.pass(this.occ, this.o); this.fin.uniforms.ao.value = this.o.texture; this.fin.uniforms.pa.value.set(1 / this.o.width, 1 / this.o.height); }
     const { down: d, blur: b, fin: f } = this, px = (m, t, x, y) => m.uniforms.px.value.set(x / t.width, y / t.height);
     d.uniforms.s.value = this.scene.texture; px(d, this.scene, 1, 1); d.uniforms.th.value = 1.15; this.pass(d, this.a); d.uniforms.s.value = this.a.texture; px(d, this.a, 1, 1); d.uniforms.th.value = 0; this.pass(d, this.c);
     for (const [x, y] of [[this.a, this.b], [this.c, this.d]]) { b.uniforms.s.value = x.texture; px(b, x, 1, 0); this.pass(b, y); b.uniforms.s.value = y.texture; px(b, x, 0, 1); this.pass(b, x); }

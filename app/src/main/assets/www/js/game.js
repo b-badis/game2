@@ -23,7 +23,7 @@ const scene = new T.Scene(), root = new T.Group(), cam = new T.PerspectiveCamera
 // quality: [pixel ratio cap, msaa, mirror, blur taps]
 const QL = [[1, 0, 0, 1], [1.35, 2, 0, 4], [1.75, 4, 1, 4], [2.5, 4, 1, 6]]; const tilt = makeTilt(LS); let bar = 4, good = 0;
 let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : LS.get('auto2', 2), W = 1, HH = 1;
-function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr); sun.off = ql < 1; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
+function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr); sun.off = ql < 1; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms, ql > 1); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
 addEventListener('resize', resize);
 
 let blob, P, hero, wat, puffs, skyM, bd = {}, W0 = null, wi = 0, loop = 0, ready = false, acts, life, ghost, LK, seed = 1, rec = null, gho = null, rw = rnd(1);
@@ -128,7 +128,7 @@ const spray = (n, x, y, z, k, up = 3, c) => { for (let i = 0; i < n; i++) puffs.
 function hit(o) { if (G.inv > 0 || Q.has('god')) return; if (o.k.k === 'storm') ui.pop(t.storm, 1); else if (G.cam) { G.cam = 0; G.inv = 1.6; G.shake = .7; G.slow = .6; snd.fx('land'); buzz(40); ui.pop(t.fell, 1); return; } if (G.sh) { G.sh = 0; G.inv = 1.4; G.shake = .5; snd.fx('ring'); buzz(30); ui.pop(t.saved); ui.pow(G); for (let k = 0; k < 40; k++) puffs.add(G.x + Math.cos(k) * .9, .8 + Math.sin(k) * .9, -G.s, Math.cos(k) * 3, Math.sin(k) * 3, -G.v * .7, .16, .6, 0, .9, 1, [.3, .75, 1.2]); return; } G.hp--; G.st = 0; G.clean = G.dist; streak(0); G.inv = 1.9; G.slow = .45; G.shake = 1; G.combo = 0; snd.fx('hit'); buzz(70); spray(40, G.x, .3, -G.s - .5, 8, 6); hearts(); if (G.hp <= 0 && G.mode === 'play') { G.mode = 'dying'; G.dt = 0; G.vy = 7; G.air = true; snd.fx('splash'); } }
 /** grows the score multiplier */
 const streak = n => { G.st += n; const m = Math.min(5, 1 + Math.floor(G.st / 12)); if (m !== G.mul) { const up = m > G.mul; G.mul = m; ui.mult(m, up); if (up) { mt.ev('mult', m); snd.fx('ui'); } } }, score = n => { G.sc += n * G.mul; };
-const buzz = n => { try { navigator.vibrate?.(n); } catch { /* not allowed */ } };
+const buzz = n => { if (!tilt.vib) return; try { navigator.vibrate?.(n); } catch { /* not allowed */ } };
 function bot() { // drives the title screen and the automated tests
   const lim = lims(); if (!G.air && !G.fly && G.dk <= 0) { const n = acts.ground(G.s + G.v * .10 + .4, G.x, G.y), h = acts.ground(G.s, G.x, G.y); if (h && !n && !h.d.k && h.y > 2) jump(); } if (!G.air && !G.sw) for (const r of acts.ropes) if (acts.S.id === 'oasis' && Math.abs(acts.a0 + r.at - 2.2 - G.s - G.v * .3) < 1.2) jump(); if (G.fly) { const u = ups.find(u => u.d > G.s + 6); G.tx = u ? u.x : 0; G.ty = u ? clamp(u.y - .8 - W0.look.alt, -3, 3) : 0; return; } const near = obs.filter(o => Math.abs((o.y || 0) - G.y) < 2.4 && o.d > G.s - 2 && o.d - G.s < G.v * 1.5 + 6); let best = G.tx, bs = -1e9; for (let i = -8; i <= 8; i++) { const x = i / 8 * lim; let s = -Math.abs(x - G.x) * .35 - Math.abs(x) * .06; for (const o of near) { const d = Math.abs(x - o.x) - o.k.rx - .55; if (!o.k.full && d < .25) s -= (o.k.low ? 30 : 60) + (.25 - d) * 20; } for (const u of ups) if (u.d > G.s && u.d - G.s < 26) s -= Math.min(2, Math.abs(u.x - x)) * .25; if (s > bs) { bs = s; best = x; } } G.tx = best; for (const o of near) { const d = o.d - o.k.rz - G.s, hx = Math.abs(G.x - o.x) < o.k.rx + .5; if (!hx) continue; if ((o.k.k === 'beam' || o.k.k === 'rugs')) { if (d < G.v * .22 && d > -1) { if (!(G.dk > .1)) { G.dk = .62; } } } else if (d < G.v * .22 + .4 && d > 0 && !G.air) jump(); }
 }
@@ -184,7 +184,7 @@ function draw() {
   for (const o of root.children) if (!o.tagged) sun.tag(o, 2); sun.run(scene, V3(0, 0, -G.s - 42), V3(G.x, G.y, -G.s - 6));
   const u = wat.userData.u, mir = QL[ql][2] && segAt(G.s).n !== 'road'; ren.info.reset(); cam.updateMatrixWorld(); wat.visible = segAt(G.s - 20).n !== 'road' || segAt(G.s + 290).n !== 'road';
   if (mir) { root.scale.y = -1; U.uMirror.value = 1; const w = wat.visible; wat.visible = puffs.mesh.visible = false; for (const r of chunks) if (r.i * L > G.s + 200) r.o.visible = false; if (ql < 2) for (const r of chunks) for (const m of r.o.children) if (m.userData.small) m.visible = false; ren.setRenderTarget(post.mirror); ren.render(scene, cam); for (const r of chunks) { r.o.visible = true; if (ql < 2) for (const m of r.o.children) m.visible = true; } root.scale.y = 1; U.uMirror.value = 0; wat.visible = w; puffs.mesh.visible = true; u.mir.value = post.mirror.texture; } u.uMir.value = mir ? 1 : 0;
-  ren.setRenderTarget(post.scene); ren.render(scene, cam); post.run();
+  ren.setRenderTarget(post.scene); ren.render(scene, cam); post.run(cam);
 }
 // ---------------------------------------------------------------- interface
 const hud = () => ui.lan(G.lan), hearts = () => ui.hearts(G.hp);
@@ -223,7 +223,7 @@ function makeRaces() {
 let lastRace = null; async function startRace(i, o) {
   if (G.mode === 'load') return; lastRace = [i, o]; tilt.start(); tilt.fresh(); snd.start(); snd.pause(false); G.mode = 'load'; document.body.dataset.gp = 1; $('bar').style.width = '0'; ui.show('load'); const tick = p => { $('bar').style.width = 8 + p * 90 + '%'; return new Promise(r => setTimeout(r)); }; await tick(0); await gp.load(i, { ...o, hint: !LS.get('gpt', 0) }, tick); G.shake = 0; G.flash = .8; gpui.start(gp); gp.update(.016); gp.draw(); G.mode = 'gp'; ui.show('race'); last = 0; if (Q.has('bot')) gp.bot = 1;
 }
-tilt.changed = () => gpui.ctl(); btn('cq', () => { tilt.setMode(tilt.mode === 'tilt' ? 'touch' : 'tilt'); if (tilt.mode === 'tilt') { tilt.stop(); tilt.start(); } }); btn('nq', () => { tilt.setSens((tilt.sens + 1) % 3); gpui.ctl(); }); btn('pz2', () => setPause(true)); btn('rst', () => startRace(...lastRace));
+tilt.changed = () => gpui.ctl(); btn('cq', () => { tilt.setMode(tilt.mode === 'tilt' ? 'touch' : 'tilt'); if (tilt.mode === 'tilt') { tilt.stop(); tilt.start(); } }); btn('nq', () => { tilt.setSens((tilt.sens + 1) % 3); gpui.ctl(); }); btn('aq', () => tilt.set('assist', !tilt.assist)); btn('zq', () => { tilt.center(); $('zq').textContent = t.cen2; }); btn('pz2', () => setPause(true)); btn('rst', () => startRace(...lastRace));
 // ---------------------------------------------------------------- main loop
 let last = 0, acc = 0, fn = 0, ft = 0, warm = 0;
 function frame(now) {

@@ -110,13 +110,42 @@ gl = mat('gl', (1, .55, .15), .5, emit=(1, .62, .22, 3)); ir = mat('ir', (.05, .
 for i in range(6): a = i * math.pi / 3; ls.append(tube([(q * math.cos(a), q * math.sin(a), z) for q, z in ((.11, -.18), (.185, -.08), (.195, .04), (.13, .16))], .011, ir, 5))
 ls += [lathe((0, 0, 0), [(.001, -.22), (.12, -.20), (.13, -.17), (.10, -.16)], ir, 12), lathe((0, 0, 0), [(.155, .14), (.15, .17), (.06, .24), (.02, .26), (.001, .27)], ir, 12), tube([(.05 * math.cos(a), 0, .30 + .05 * math.sin(a)) for a in [i * math.pi / 5 for i in range(11)]], .008, ir, 4)]; take('lantern', ls, ao=False)
 # ------------------------------------------------------------------ obstacles
-def rock(name, seed, sc):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+def rock(name, seed, sc, beds=.05):
+    """split boulder: flat broken faces with worn edges, and beds of harder and softer stone"""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=6, radius=1); q_ = random.Random(seed); pl = []
+    for i in range(15): a, z = i * 2.4 + q_.uniform(-.5, .5), 1 - 2 * (i + .5) / 15 + q_.uniform(-.12, .12); w = math.sqrt(max(0, 1 - z * z)); pl.append((Vector((w * math.cos(a), w * math.sin(a), z)).normalized(), q_.uniform(.70, .98)))
+    hh = {}
     for q in bm.verts:
-        p = q.co.copy(); d = 1 + .34 * noise.noise(p * 1.2 + Vector((seed, 0, 0))) + .13 * noise.noise(p * 3.1 + Vector((0, seed, 0))); c = noise.voronoi(p * 1.5 + Vector((seed, 3, 0)))[0]; d += .24 * (c[1] - c[0]); q.co = Vector((p.x * sc[0], p.y * sc[1], p.z * sc[2])) * d
-    me = bpy.data.meshes.new('r'); bm.to_mesh(me); me.materials.append(mat('rk', (1, 1, 1), .75)); me.shade_smooth(); o = bpy.data.objects.new('r', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .42
-    take(name, [o], lambda p, n, c: tuple((.55 + .45 * max(0, n.z)) * (.45 + .55 * min(1, max(0, (p.z + .1) / .5))) for _ in c), dist=1)
-rock('rock1', 1.7, (1.15, 1, 1.0)); rock('rock2', 5.2, (1.5, 1.2, .75)); rock('rock3', 9.4, (.8, .8, 1.6))
+        p = q.co.copy(); d = [h / max(.08, p.dot(n)) for n, h in pl if p.dot(n) > .08]; m = min(d); rr = -math.log(sum(math.exp(-(x - m) * 26) for x in d)) / 26 + m; P_ = p * rr; n1 = noise.noise(P_ * 1.7 + Vector((seed, 0, 0))); b = (P_.z * 5.5 + n1 * 1.1 + P_.x * .5) % 1; led = (min(b / .7, 1) - max(0, (b - .7) / .3)) * (1 if math.floor(P_.z * 5.5 + n1 * 1.1 + P_.x * .5) % 3 else .3)
+        rr += beds * (led - .5) * (1 - abs(p.z) ** 3) + .045 * noise.noise(P_ * 4.2) + .020 * noise.noise(P_ * 11); q.co = Vector((p.x * sc[0], p.y * sc[1], p.z * sc[2])) * rr
+    me = bpy.data.meshes.new('r'); bm.to_mesh(me); me.materials.append(mat('rk', (1, 1, 1), .75)); me.shade_smooth(); o = bpy.data.objects.new('r', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .024
+    take(name, [o], lambda p, n, c: tuple((.66 + .34 * max(0, n.z)) * (.5 + .5 * min(1, max(0, (p.z + .1) / .5))) * (1 + .22 * noise.noise(p * 3 + Vector((seed, 1, 2)))) for _ in c), dist=.7)
+rock('rock1', 1.7, (1.15, 1, 1.0)); rock('rock2', 5.2, (1.5, 1.2, .75), .07); rock('rock3', 9.4, (.8, .8, 1.6), .06)
+# prickly pear: flat pads grown one on another, fruit along the rims; felt dots on the skin
+def pricklypear():
+    q_ = random.Random(12); gr_, fr_ = mat('pg1', (.13, .23, .075), .6), [mat('pf1', (.62, .20, .05), .5), mat('pf2', (.70, .42, .06), .5), mat('pf3', (.45, .05, .07), .5)]; out = []
+    def pad(M, h, lv):
+        n, m = 7, 4; v, f = [], []; w, t = h * .36, h * .060
+        for j in range(m + 1):
+            a = math.pi * j / m; z = h * (.5 - .5 * math.cos(a)); e = math.sin(a) ** .8 * (.72 + .45 * z / h)
+            for i in range(n): b = 2 * math.pi * i / n; v.append(M @ Vector((w * e * math.cos(b), t * e * math.sin(b) * (1 + .5 * (1 - z / h)), z)))
+        f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m) for i in range(n)]; out.append(obj('pad', v, f, gr_, True))
+        tip = M @ Vector((0, 0, h))
+        for i in range(q_.randint(1, 3) if lv > 1 else 0):
+            a = q_.uniform(-1.1, 1.1); p = M @ Vector((w * 1.05 * math.sin(a), 0, h * (.56 + .46 * math.cos(a)))); ax = (M.to_3x3() @ Vector((math.sin(a), 0, math.cos(a)))).normalized(); o = lathe((0, 0, 0), [(.014, 0), (.028, .03), (.020, .066), (.001, .062)], q_.choice(fr_), 4); o.rotation_euler = ax.to_track_quat('Z', 'Y').to_euler(); o.location = p; out.append(o)
+        if lv < 3:
+            for i in range([3, 2][lv] if lv < 2 else q_.randint(0, 1)):
+                a = (-.95, .85, .05)[i] + q_.uniform(-.25, .25); base = Vector((w * .9 * math.sin(a), 0, h * (.55 + .41 * math.cos(a)))); pad(M @ Matrix.Translation(base) @ Euler((q_.uniform(-.5, .5), a * .75, q_.uniform(-1.1, 1.1))).to_matrix().to_4x4(), h * q_.uniform(.72, .92), lv + 1)
+    for x, y, rz, h in ((0, 0, .2, .55), (-.50, .2, 1.3, .48), (.48, -.1, -.7, .47)): pad(Matrix.Translation((x, y, -.04)) @ Euler((q_.uniform(-.15, .15), q_.uniform(-.25, .25), rz)).to_matrix().to_4x4(), h, 1 if h < .49 else 0)
+    def col(p, n, c):
+        if c[0] > .3: return c
+        k = .75 + .30 * min(1, max(0, p.z / 1.2)) + .25 * noise.noise(p * 5); d = 1.5 if (int(abs(p.x * 61)) + int(abs(p.z * 53))) % 5 == 0 else 1; return (c[0] * k * d, c[1] * k * d, c[2] * k * d)
+    return out, col
+o_, c_ = pricklypear(); take('cactus', o_, c_, dist=.5)
+tk_, st_, dk_ = mat('tk_', (.60, .61, .60), .5), mat('st_', (.20, .20, .21), .5, .5), mat('dk_', (.07, .12, .24), .5)
+take('tank', [lathe((0, 0, .45), [(.001, 0), (.62, 0), (.64, .05), (.64, .38), (.66, .40), (.64, .42), (.64, .80), (.66, .82), (.64, .84), (.64, 1.15), (.50, 1.30), (.20, 1.36), (.20, 1.42), (.001, 1.43)], tk_, 14)] + [box((a * .42, b * .42, .22), (.08, .08, .46), st_) for a in (-1, 1) for b in (-1, 1)] + [tube([(.66, 0, .55), (.80, 0, .52), (.80, 0, -.02)], .025, st_, 5)])
+ds = lathe((0, 0, 0), [(.001, 0), (.18, .025), (.34, .09), (.44, .16), (.45, .165), (.34, .105), (.001, .015)], mat('dw', (.55, .55, .53), .55), 16); ds.rotation_euler = (-1.0, 0, 0); ds.location = (0, .05, .75); take('dish', [ds, tube([(0, -.02, -.02), (0, -.02, .72)], .025, st_, 5), tube([(0, .30, .55), (0, .46, 1.04)], .012, st_, 4), box((0, .46, 1.05), (.05, .09, .05), dk_)])
+take('aerial', [tube([(0, 0, 0), (0, 0, 2.6)], .018, st_, 5), tube([(0, -.5, 2.45), (0, .55, 2.45)], .012, st_, 4)] + [tube([(-.32 + .02 * i, -.45 + .16 * i, 2.45), (.32 - .02 * i, -.45 + .16 * i, 2.45)], .007, st_, 3) for i in range(7)], ao=False)
 bl = mat('bl', (.018, .018, .022), .12); gd = mat('gd', (.72, .42, .10), .3); rv = mat('rv', (.38, .02, .025), .8); h, rim = hull(8.6, 1.35, .62, 1.25, bl)
 go = [h, tube([a for a, _ in rim], .032, gd, 6), tube([b for _, b in rim], .032, gd, 6), box((0, 0, .18), (.9, 5, .04), wd), box((0, -.9, .48), (.95, .6, .14), rv, .05), box((0, -1.2, .75), (.95, .12, .6), rv, .05), box((0, 1.0, .45), (.85, .4, .08), rv, .03)]
 go += [tube([(0, 4.2, 1.75), (0, 4.5, 2.1), (0, 4.62, 2.55), (0, 4.45, 2.85)], lambda t: .07 - .03 * t, mat('sil', (.6, .6, .6), .2), 8)] + [box((0, 4.72 - .02 * i, 2.0 + .13 * i), (.03, .2, .06), mat('sil', (.6, .6, .6), .2)) for i in range(6)]; take('gondola', go, dist=.9)
@@ -143,8 +172,8 @@ take('lotus', lo + [lathe((0, 0, .08), [(.05, 0), (.06, .08), (.001, .09)], gd, 
 po, pg, pw = mat('po', (.42, .19, .085), .7), mat('pg', (.04, .20, .12), .2), mat('pw', (.62, .56, .44), .5)
 def jar(x, y, s, m, k=0): 
     pr = [(.001, 0), (.16, 0), (.30, .22), (.36, .48), (.30, .74), (.14, .90), (.12, 1.0), (.18, 1.06), (.14, 1.07), (.10, .98)] if k == 0 else [(.001, 0), (.2, 0), (.38, .16), (.44, .36), (.38, .56), (.30, .62), (.34, .66), (.28, .66), (.001, .5)]
-    o = lathe((x, y, 0), [(a * s, b * s) for a, b in pr], m, 22); r_ = [o]
-    if k == 0: r_ += [tube([(x + e * .13 * s, y, .96 * s), (x + e * .30 * s, y, .98 * s), (x + e * .36 * s, y, .82 * s), (x + e * .29 * s, y, .68 * s)], .03 * s, m, 6) for e in (-1, 1)]
+    o = lathe((x, y, 0), [(a * s, b * s) for a, b in pr], m, 15); r_ = [o]
+    if k == 0: r_ += [tube([(x + e * .13 * s, y, .96 * s), (x + e * .30 * s, y, .98 * s), (x + e * .36 * s, y, .82 * s), (x + e * .29 * s, y, .68 * s)], .03 * s, m, 5) for e in (-1, 1)]
     return r_
 def jc(p, n, c): z = p.z; b = math.sin(math.atan2(p.y, p.x) * 9 + z * 20); k = 1 + .15 * noise.noise(p * 12); return tuple(q * k for q in ((.05, .12, .34) if c[0] > .55 and (.40 < z < .52 and b > -.2 or abs(z - .60) < .02 or abs(z - .34) < .02) else c))
 take('jars', jar(-.32, 0, .85, po) + jar(.36, .1, .95, pg, 1) + jar(.05, -.42, .78, pw) + jar(.05, .42, .62, po, 1), jc); take('jarbig', jar(0, 0, 1.75, po) + jar(-.75, .12, 1.0, pw) + jar(.72, -.1, 1.05, pg, 1), jc)

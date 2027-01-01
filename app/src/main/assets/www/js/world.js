@@ -11,10 +11,12 @@ function noise(x, z, f, s) { const P = Math.round(L / f); x /= f; z /= f; const 
 
 /** Collects triangles for one material. */
 class Geo {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
-  v(p, n, u, c) { this.p.push(...p); this.n.push(...n); this.u.push(...u); this.c.push(c[0], c[1], c[2], c[3] ?? 0); return this.p.length / 3 - 1; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.b = []; }
+  /** height of the ground under what is being built: circuits flatten hills, never houses */
+  static base = null;
+  v(p, n, u, c) { this.b.push(Geo.base ?? 1e9); this.p.push(...p); this.n.push(...n); this.u.push(...u); this.c.push(c[0], c[1], c[2], c[3] ?? 0); return this.p.length / 3 - 1; }
   quad(a, b, c, d, uv, col = [1, 1, 1, 0], col2 = col) { // a b = bottom, c d = top (counter-clockwise)
-    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]; let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const l = Math.hypot(...n) || 1; n = n.map(x => x / l);
+    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]; let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; let l = Math.hypot(...n); if (l < 1e-9) { const h = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; n = [e[1] * h[2] - e[2] * h[1], e[2] * h[0] - e[0] * h[2], e[0] * h[1] - e[1] * h[0]]; l = Math.hypot(...n); if (l < 1e-9) { n = [0, 1, 0]; l = 1; } } n = n.map(x => x / l); // a quad may end in a point
     const i = this.v(a, n, [uv[0], uv[1]], col); this.v(b, n, [uv[2], uv[1]], col); this.v(c, n, [uv[2], uv[3]], col2); this.v(d, n, [uv[0], uv[3]], col2); this.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
   /** box with world-scaled uv; s = metres per texture tile */
@@ -23,14 +25,15 @@ class Geo {
     q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], x0, y0, X, Y); q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], x0, y0, X, Y); q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], z0, y0, Z, Y); q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], z0, y0, Z, Y);
     this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [x0 / s, z0 / s, x1 / s, z1 / s], col); this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0 / s, z0 / s, x1 / s, z1 / s], low.map((q, i) => i < 3 ? q * .6 : q));
   }
-  geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(this.c.map(x => Math.min(255, Math.max(0, x * 255)))), 4, true)); g.setIndex(this.i); return g; }
+  geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(this.c.map(x => Math.min(255, Math.max(0, x * 255)))), 4, true)); g.setIndex(this.i); if (this.b.some(v => v < 1e8)) g.userData.base = Float32Array.from(this.b); return g; }
 }
 const col = (v, a = 0) => [v, v, v, a];
 /** upright plant card; k tints it, sway = wind at the top */
-function plant(g, name, x, y, z, h, k = 1, yaw = 0, sway = .5) { const [a, b, c, d, w0, h0] = A[name], w = w0 * h / h0 / 2, X = Math.cos(yaw) * w, Z = -Math.sin(yaw) * w, f = Math.random() < .5, q = typeof k === 'number' ? [k, k, k] : k, s = q.map(v => v * .62); g.quad([x - X, y, z - Z], [x + X, y, z + Z], [x + X, y + h, z + Z], [x - X, y + h, z - Z], f ? [c, b, a, d] : [a, b, c, d], [...s, 0], [...q, sway]); }
+function plant(g, name, x, y, z, h, k = 1, yaw = 0, sway = .5) { if (name === 'cactus' && g.chunk) { g.chunk.prop('cactus', x, y - .05, z, h / 1.55, (x * 7.3 + z * 3.1) % 6.28); return; } const [a, b, c, d, w0, h0] = A[name], w = w0 * h / h0 / 2, X = Math.cos(yaw) * w, Z = -Math.sin(yaw) * w, f = Math.random() < .5, q = typeof k === 'number' ? [k, k, k] : k, s = q.map(v => v * .62); g.quad([x - X, y, z - Z], [x + X, y, z + Z], [x + X, y + h, z + Z], [x - X, y + h, z - Z], f ? [c, b, a, d] : [a, b, c, d], [...s, 0], [...q, sway]); }
 /** masonry arch spanning x0..x1, front face at z1 and back at z0 */
 function arch(g, x0, x1, spring, rise, top, z0, z1, s = 4, c = 1, seg = 18) {
-  const cx = (x0 + x1) / 2, r = (x1 - x0) / 2, pt = i => { const a = Math.PI * (1 - i / seg); return [cx + r * Math.cos(a), spring + rise * Math.sin(a)]; };
+  const uS = s, cx = (x0 + x1) / 2, r = (x1 - x0) / 2, pt = i => { const a = Math.PI * (1 - i / seg); return [cx + r * Math.cos(a), spring + rise * Math.sin(a)]; };
+  for (const [x, e] of [[x0, -1], [x1, 1]]) g.quad(...(e < 0 ? [[x, spring, z0], [x, spring, z1], [x, top, z1], [x, top, z0]] : [[x, spring, z1], [x, spring, z0], [x, top, z0], [x, top, z1]]), [z0 / uS, spring / uS, z1 / uS, top / uS], col(c * .8), col(c)); // closed ends
   for (let i = 0; i < seg; i++) { const [a, b] = pt(i), [d, e] = pt(i + 1), k = col(c), lo = col(c * .78);
     g.quad([a, b, z1], [d, e, z1], [d, top, z1], [a, top, z1], [0, 0, 0, 0], lo, k); let n = g.u.length; g.u.splice(n - 8, 8, a / s, b / s, d / s, e / s, d / s, top / s, a / s, top / s);
     g.quad([d, e, z0], [a, b, z0], [a, top, z0], [d, top, z0], [0, 0, 0, 0], lo, k); n = g.u.length; g.u.splice(n - 8, 8, d / s, e / s, a / s, b / s, a / s, top / s, d / s, top / s);
@@ -39,19 +42,19 @@ function arch(g, x0, x1, spring, rise, top, z0, z1, s = 4, c = 1, seg = 18) {
 const M = {}, M0 = {}; let P;
 export function materials(props) {
   P = props; const t = tex, n = (k) => t(k, false);
-  const wall = t('wall'), wn = n('wall_n'), rock = t('rock'), rn = n('rock_n'), grass = t('grass'), pl = t('plants', true, false), pk = t('planks');
+  const wall = t('wall'), wn = n('wall_n'), rock = t('rock'), rn = n('rock_n'), grass = t('grass'), pl = t('plants', true, false), pk = t('planks'), cn = n('cliff_n');
   Object.assign(M, {
     plants: surf({ map: pl, alpha: 1, double: 1, gloss: 0 }), plantsJ: surf({ map: pl, alpha: 1, double: 1, tint: C(.62, .78, .66) }), ground: surf({ map: grass, map2: rock, nmap: rn, bump: .8, gloss: .22, scale: .16 }), soil: surf({ map: t('sand'), map2: grass, bump: 0, gloss: .05, scale: .2, tint: C(.74, .72, .68) }),
     wall: surf({ map: wall, nmap: wn, bump: 1.1, gloss: .5 }),
-    roof: surf({ map: t('roof'), nmap: n('roof_n'), gloss: .15, tint: C(1.35, .88, .72) }), planks: surf({ map: pk, gloss: .35, tint: C(.55, .54, .52) }), bark: surf({ map: t('bark'), gloss: .25 }), cloth: surf({ cloth: 1, double: 1, gloss: .05 }), prop: surf({ prop: 1 }), propD: surf({ prop: 1, double: 1 }), rockP: surf({ map: rock, box: 1, scale: .45, gloss: .5, tint: C(.46, .47, .47) }),
-    dune: surf({ map: t('sand'), map2: t('sandstone'), nmap: n('sand_n'), bump: .8, gloss: .08, scale: .22 }), sandst: surf({ map: M0.ss = t('sandstone'), nmap: n('sandstone_n'), gloss: .12, bump: .9, tint: C(1.15, 1.08, .98) }), ashlar: surf({ map: t('ashlar'), nmap: n('ashlar_n'), bump: 1, gloss: .06 }), adobe: surf({ map: t('stone'), nmap: n('stone_n'), bump: .5, tint: C(3.6, 2.55, 1.58), gloss: .05 }), white: surf({ map: t('stone'), nmap: n('stone_n'), bump: .35, gloss: .06, tint: C(5.0, 4.9, 4.65) }), blue: surf({ tint: C(.03, .15, .48), gloss: .4 }), zellige: surf({ map: t('zellige'), gloss: .7 }), pave: surf({ map: t('cobble'), map2: t('lime'), nmap: n('cobble_n'), bump: .9, gloss: .15, tint: C(1.45, 1.26, 1.14) }), mural: surf({ map: t('murals', true, false), gloss: .05 }), facadeT: surf({ map: t('facades_tn', true, false), gloss: .05 }), facadeM: surf({ map: t('facades_md', true, false), gloss: .05 }), mosaic: surf({ map: t('mosaic'), gloss: .4 }), panel: surf({ map: t('panel', true, false), gloss: .3 }), sebka: surf({ map: t('sebka'), gloss: .05 }), marble: surf({ map: t('marble'), gloss: .45 }), cliff: surf({ map: t('sand'), map2: M0.cl = t('cliff'), nmap: n('sand_n'), bump: .5, gloss: .06, scale: .22 }), fall: fallMat(t('foam', false)), pool: poolMat(t('water_n', false), t('foam', false)), rockS: surf({ map: M0.cl, box: 1, scale: .22, gloss: .1, tint: C(.56, .53, .50) }), shade: shadeMat(),
+    roof: surf({ map: t('roof'), nmap: n('roof_n'), gloss: .15, tint: C(1.35, .88, .72) }), planks: surf({ map: pk, gloss: .35, tint: C(.55, .54, .52) }), bark: surf({ map: t('bark'), gloss: .25 }), cloth: surf({ cloth: 1, double: 1, gloss: .05 }), prop: surf({ prop: 1 }), propD: surf({ prop: 1, double: 1 }), rockP: surf({ map: rock, nmap: rn, bump: 1.1, box: 1, scale: .45, gloss: .5, tint: C(.46, .47, .47) }),
+    dune: surf({ map: t('sand'), map2: t('sandstone'), nmap: n('sand_n'), bump: .8, gloss: .08, scale: .22, tint: C(.98, 1.09, 1.36) }), sandst: surf({ map: M0.ss = t('sandstone'), nmap: n('sandstone_n'), macro: 1, gloss: .10, bump: 1.1, tint: C(1.08, 1.10, 1.10) }), ashlar: surf({ map: t('ashlar'), macro: .7, nmap: n('ashlar_n'), bump: .8, gloss: .06 }), adobe: surf({ map: t('stone'), nmap: n('stone_n'), macro: .8, dirt: 1, bump: .7, tint: C(3.3, 2.50, 1.66), gloss: .05 }), white: surf({ map: t('stone'), nmap: n('stone_n'), macro: .3, dirt: 1, bump: .55, gloss: .06, tint: C(5.0, 4.9, 4.65) }), blue: surf({ tint: C(.03, .15, .48), gloss: .4 }), zellige: surf({ map: t('zellige'), gloss: .7 }), pave: surf({ map: t('cobble'), map2: t('lime'), nmap: n('cobble_n'), bump: .9, gloss: .15, tint: C(1.45, 1.26, 1.14) }), mural: surf({ map: t('murals', true, false), gloss: .05 }), facadeT: surf({ map: t('facades_tn', true, false, 8), nmap: n('facades_tn_n'), bump: 1, gloss: .12 }), facadeM: surf({ map: t('facades_md', true, false, 8), nmap: n('facades_md_n'), bump: 1, gloss: .2 }), mosaic: surf({ map: t('mosaic'), gloss: .4 }), panel: surf({ map: t('panel', true, false), gloss: .3 }), sebka: surf({ map: t('sebka'), gloss: .05 }), marble: surf({ map: t('marble'), gloss: .45 }), cliff: surf({ map: t('sand'), map2: M0.cl = t('cliff'), nmap: cn, bump: .9, gloss: .06, scale: .22, tint: C(1, 1.04, 1.12) }), fall: fallMat(t('foam', false)), pool: poolMat(t('water_n', false), t('foam', false)), rockS: surf({ map: M0.cl, nmap: cn, bump: 1, box: 1, scale: .30, gloss: .1, tint: C(.60, .60, .60) }), shade: shadeMat(),
     roadM: surf({ road: 1, map: t('stone', true, true, 8), nmap: n('stone_n'), bump: .5, scale: .3, gloss: .2 }), kerb: surf({ map: t('stone'), nmap: n('stone_n'), bump: .4, gloss: .3, tint: C(2.9, 2.9, 2.9) }),
     wood: surf({ map: t('bark'), box: 1, scale: .6, gloss: .4 }),
   }); return M;
 }
 class Chunk {
   constructor(seed) { this.g = {}; this.r = rnd(seed); this.seed = seed; this.lamps = []; this.put = []; }
-  m(k) { return this.g[k] ||= new Geo(); }
+  m(k) { if (!this.g[k]) (this.g[k] = new Geo()).chunk = this; return this.g[k]; }
   prop(name, x, y, z, s = 1, ry = 0, mat = 'prop') { this.put.push([name, x, y, z, s, ry, mat]); }
   build() {
     const o = new T.Group(), by = {}; for (const k in this.g) { const m = new T.Mesh(this.g[k].geo(), M[k]); m.frustumCulled = false; m.userData.small = k.startsWith('plants'); if (k === 'shade') m.renderOrder = 1; o.add(m); }
