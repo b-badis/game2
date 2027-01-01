@@ -60,6 +60,15 @@ def palm(seed, H=10):
     r = random.Random(seed); g = mat('p', (.055, .105, .03), .38, trans=.25, var=.4); m = (leafmesh(g, [(0, .02), (.3, .045), (.7, .035), (1, .003)], .3), mat('st', (.16, .18, .06)))
     lean = r.uniform(-1, 1); P = [Vector((lean * (z / 8) ** 2, 0, H * z / 8)) for z in range(9)]; tube(P, lambda t: .2 - .07 * t, bark(), 9)
     for k in range(19): frond(P[-1], k * 2.4 + r.uniform(-.2, .2), r.uniform(3, 3.9), r.uniform(.45, 1.25), m, r, 40, .27, r.uniform(.5, 1.6))
+def datepalm(seed, H=8.5):
+    r = random.Random(seed); g = mat('p', (.105, .135, .055), .5, trans=.2, var=.35); dr = mat('dr', (.26, .17, .08), .8, var=.3); sh_ = [(0, .02), (.3, .035), (.7, .028), (1, .003)]; m = (leafmesh(g, sh_, .12), mat('st', (.20, .19, .08))); md = (leafmesh(dr, sh_, .3), dr)
+    P = [Vector((.25 * math.sin(z / 5), 0, H * z / 10)) for z in range(11)]; tube(P, lambda t: .27 - .05 * t + .018 * math.sin(t * 150), mat('tk', (.16, .11, .07), .95, tex='bark', scale=.8, tint=(.75, .6, .45)), 11)
+    for k in range(34): frond(P[-1], k * 2.4 + r.uniform(-.2, .2), r.uniform(2.5, 3.3), r.uniform(.3, 1.05), m, r, 46, .17, r.uniform(.5, 2.1))
+    for k in range(9): frond(P[-1] - Vector((0, 0, .15)), k * 2.4, r.uniform(1.6, 2.2), 1.7, md, r, 24, .15, .2)
+    da = mat('da', (.42, .17, .035), .4, var=.3); dm = lathe((0, 0, 0), [(.001, -.05), (.035, -.02), (.035, .03), (.001, .05)], da, 6); me = dm.data; bpy.data.objects.remove(dm)
+    for k in range(6):
+        a = k * 1.05 + .3
+        for i in range(70): q = r.random(); inst(me, Matrix.Translation(P[-1] + Vector((math.cos(a) * (.55 + r.gauss(0, .1)), math.sin(a) * (.55 + r.gauss(0, .1)), -.25 - q * .75))) @ Matrix.Scale(1.4, 4))
 def fern(seed, sc=1, n=15):
     r = random.Random(seed); g = mat('p', (.075, .155, .035), .5, trans=.35, var=.35); m = (leafmesh(g, [(0, .05), (.3, .10), (.7, .06), (1, .004)], .25), mat('st', (.12, .11, .04)))
     for k in range(n): frond(Vector((0, 0, 0)), k * 2.4 + r.uniform(-.3, .3), r.uniform(.9, 1.35), r.uniform(.5, 1.0), m, r, 30, .24, r.uniform(1.0, 2.2))
@@ -83,8 +92,16 @@ def vines(seed):
     for k in range(15):
         x = r.uniform(-.9, .9); L = r.uniform(1.4, 3.9); pts = [Vector((x + .07 * math.sin(i * .9 + k), r.uniform(-.1, .1), 4 - L * i / 9)) for i in range(10)]; tube(pts, .012, st, 4)
         for i in range(int(L * 26)): inst(m, orient(pts[r.randint(0, 9)] + Vector((r.gauss(0, .06), r.gauss(0, .05), r.uniform(-.2, .2))), (r.gauss(0, 1), r.gauss(-.3, .5), -.8), 0, r.uniform(.08, .2)))
+def cactus(seed):
+    r = random.Random(seed); m = mat('ca', (.13, .20, .075), .6, var=.25); sp = mat('sp', (.60, .10, .05), .5); ye = mat('ye', (.75, .42, .06), .5)
+    def pad(p, a, s, k, y):
+        o = lathe(p, [(.5 * math.sin(math.pi * i / 10) ** .75, i / 10) for i in range(11)], m, 16); o.rotation_euler = (r.uniform(-.25, .25), a, r.uniform(-.8, .8)); o.scale = (s * .8, s * .2, s); bpy.context.view_layer.update(); M = o.matrix_world
+        for j in range(r.randint(1, 3) if k < 2 else 0): b = (j - .8) * .8 + r.uniform(-.25, .25); pad(tuple(M @ Vector((.42 * math.sin(b), 0, .62 + .36 * math.cos(b)))), a + b * .8, s * r.uniform(.78, .95), k + 1, y)
+        if k: 
+            for j in range(5): b = -1.1 + j * .55; q = M @ Vector((.46 * math.sin(b), 0, .5 + .5 * math.cos(b))); f = lathe(tuple(q), [(.001, -.05), (.045, 0), (.04, .07), (.001, .09)], r.choice((sp, ye)), 8)
+    for i in range(7): pad((r.uniform(-.95, .95), r.uniform(-.25, .25), -.05), r.uniform(-.45, .45), r.uniform(.42, .62), 0, 0)
 # name: (builder, world width, world height, px w, px h)
-J = dict(conifer1=(lambda: conifer(1), 6.6, 13.2, 512, 1024), conifer2=(lambda: conifer(4, 12.4, .72), 6.6, 13.2, 512, 1024), broad1=(lambda: broad(3), 11, 11, 768, 768), broad2=(lambda: broad(11), 11, 11, 768, 768),
+J = dict(bougain=(lambda: bush(12, (.06, .12, .03), (.72, .03, .26), 1.15, 1.1, 7600, .085), 2.6, 1.3, 512, 256), cactus=(lambda: cactus(3), 2.6, 1.3, 512, 256), datepalm=(lambda: datepalm(4), 8, 12, 512, 768), conifer1=(lambda: conifer(1), 6.6, 13.2, 512, 1024), conifer2=(lambda: conifer(4, 12.4, .72), 6.6, 13.2, 512, 1024), broad1=(lambda: broad(3), 11, 11, 768, 768), broad2=(lambda: broad(11), 11, 11, 768, 768),
   jungle1=(lambda: jungle(2), 20, 20, 768, 768), jungle2=(lambda: jungle(8), 20, 20, 768, 768), palm1=(lambda: palm(1), 8.6, 12.9, 512, 768), palm2=(lambda: palm(6, 8.6), 8.6, 12.9, 512, 768), fern=(lambda: fern(2), 2.6, 1.3, 512, 256),
   grass1=(lambda: grass(1), 2.2, 1.1, 512, 256), heather=(lambda: grass(2, (.10, .12, .045), 380, .7, (.36, .13, .30)), 2.2, 1.1, 512, 256), bush1=(lambda: bush(1), 2.6, 1.3, 512, 256), bush2=(lambda: bush(4, (.10, .11, .03), (.42, .17, .10)), 2.6, 1.3, 512, 256),
   flowers=(lambda: bush(6, (.05, .11, .025), (.62, .05, .10), 1.15, .9, 6000, .075), 2.6, 1.3, 512, 256), vines=(lambda: vines(3), 2, 4, 256, 512), bigleaf=(lambda: bush(9, (.03, .085, .022), None, 1.2, 1.1, 520, .5), 3, 1.5, 512, 256))

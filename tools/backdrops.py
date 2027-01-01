@@ -1,4 +1,4 @@
-"""Misty panoramic backdrops with alpha. usage: backdrops.py <out> <plants dir> highland|city|jungle"""
+"""Hazy panoramic backdrops with alpha. usage: backdrops.py <out> <plants dir> ain|sidi|eljem|djerba|sahara"""
 from blib import *
 OUT, PL = sys.argv[1], sys.argv[2]
 def mist(m, col, near, far, top=None):
@@ -20,46 +20,82 @@ def tree(col, kind):
         for j in range(len(pr) - 1): f += [(b + j * 8 + i, b + j * 8 + (i + 1) % 8, b + j * 8 + 8 + (i + 1) % 8, b + j * 8 + 8 + i) for i in range(8)]
     o = obj('tr', v, f, m); me = o.data; bpy.data.objects.remove(o); return me, m
 which = sys.argv[3]; r = random.Random(4)
-if which == 'highland':
-    F = (.53, .58, .62); s = reset(40, (.8, .88, 1), 1, 2.2, (55, 0, 60)); g = mist(mat('g', (.14, .17, .06), .95, tex='grass', scale=90, tint=(.8, .85, .7)), F, 300, 3400)
-    def hf(x, y): 
-        ridge = 250 * max(0, (y - 900) / 2100) ** 1.1 * (1 + .9 * fb(x, y, 900)); base = 18 * fb(x, y, 260) + 60 * abs(x / 900) ** 1.2 * (1 + .5 * fb(x, y, 400)); hill = 92 * math.exp(-((x - 30) / 210) ** 2 - ((y - 820) / 190) ** 2); return ridge + base + hill + 10 * fb(x + 50, y, 70) - 14
-    terrain(hf, -2300, 2300, 260, 3300, (340, 230), g); me, tm = tree((.035, .06, .028), 0); mist(tm, F, 300, 3400); me2, tm2 = tree((.07, .09, .03), 1); mist(tm2, F, 300, 3400)
-    for i in range(7000):
-        y = 300 + 1500 * r.random() ** 1.5; x = r.uniform(-1, 1) * (250 + y * .75)
-        if fb(x, y, 170, 3) > .02 and math.hypot(x - 30, y - 820) > 60: h = r.uniform(9, 19); inst(me if r.random() < .6 else me2, Matrix.Translation((x, y, hf(x, y) - 1)) @ Matrix.Diagonal((h, h, h * r.uniform(.9, 1.3), 1)))
-    st = mist(mat('st', rough=.9, tex='wall', scale=14, tint=(1.0, .95, .85)), F, 200, 3400); rf = mist(mat('rf', (.07, .08, .10), .7), F, 200, 3400); wi = mat('wi', (0, 0, 0), emit=(1, .62, .22, 2.2)); z0 = hf(30, 820) - 6
-    def tower(x, y, rad, h, cone=1.5):
-        lathe((30 + x, 820 + y, z0), [(rad * 1.08, 0), (rad, h * .2), (rad, h * .9), (rad * 1.2, h * .93), (rad * 1.2, h)], st, 14); lathe((30 + x, 820 + y, z0 + h), [(rad * 1.34, 0), (rad * .55, rad * cone * 1.2), (.05, rad * cone * 2.7)], rf, 14)
-        for k in range(4): a = -1.57 + r.uniform(-.8, .8); box((30 + x + rad * 1.01 * math.cos(a), 820 + y + rad * 1.01 * math.sin(a), z0 + h * r.uniform(.35, .85)), (.9, .9, 2.4), wi)
-    tower(0, 0, 9, 78); tower(-20, 4, 6, 56); tower(19, 6, 6.5, 62); tower(-38, -4, 7, 38); tower(40, -2, 7.5, 42); tower(-9, -14, 4, 50, 1.9); tower(11, -12, 3.6, 46, 2); tower(-60, 4, 6, 26); tower(64, 6, 5.5, 28); tower(29, 16, 4, 70, 2.1)
-    for x, w, h in ((0, 52, 34), (-38, 42, 22), (42, 46, 22)):
-        box((30 + x, 826, z0 + h / 2), (w, 18, h), st); obj('gab', [(30 + x + a * w / 2, 826 + b * 10, z0 + h + c * 13) for a in (-1, 1) for b, c in ((-1, 0), (1, 0), (0, 1))], [(0, 2, 5, 3), (1, 4, 5, 2), (0, 1, 2), (3, 5, 4)], rf)
-        for k in range(int(w / 5)): box((30 + x - w / 2 + 3 + k * 5, 816.8, z0 + h * r.uniform(.35, .75)), (1, .5, 2.6), wi)
+if which == 'ain':  # Kroumirie: cork-oak mountains, villages with red tile roofs
+    F = (.55, .67, .76); s = reset(40, (.75, .88, 1), .9, 2.6, (52, 0, 50)); g = mist(mat('g', (.14, .17, .06), .95, tex='grass', scale=90, tint=(.9, .95, .6)), F, 300, 3600)
+    def hf(x, y):
+        ridge = 330 * max(0, (y - 800) / 2200) ** .9 * (1 + .7 * fb(x, y, 800)); base = 20 * fb(x, y, 260) + 70 * abs(x / 900) ** 1.2 * (1 + .5 * fb(x, y, 400)); hill = 95 * math.exp(-((x + 90) / 300) ** 2 - ((y - 900) / 220) ** 2); return ridge + base + hill + 9 * fb(x + 50, y, 70) - 14
+    terrain(hf, -2300, 2300, 260, 3300, (340, 230), g); me, tm = tree((.045, .085, .025), 1); mist(tm, F, 300, 3600); me2, tm2 = tree((.085, .12, .03), 1); mist(tm2, F, 300, 3600)
+    for i in range(17000):
+        y = 300 + 2000 * r.random() ** 1.5; x = r.uniform(-1, 1) * (250 + y * .75)
+        if math.hypot((x + 90) / 1.9, y - 850) > 75 or r.random() < .25: h = r.uniform(11, 22); inst(me if r.random() < .6 else me2, Matrix.Translation((x, y, hf(x, y) - 2)) @ Matrix.Diagonal((h, h, h * r.uniform(.8, 1.1), 1)))
+    wl = mist(mat('wl', (.84, .81, .74), .9), F, 300, 4600); rf = mist(mat('rf', (.42, .11, .045), .85), F, 300, 4600); dk = mist(mat('dk', (.05, .07, .09), .5), F, 300, 4600)
+    for i in range(190):
+        x, y = r.gauss(-90, 110), r.gauss(840, 60); z = hf(x, y); w, d, h = r.uniform(10, 18), r.uniform(9, 12), r.uniform(6, 11); box((x, y, z + h / 2 - 2), (w, d, h + 4), wl); e = .9; obj('r', [(x + a * (w / 2 + e), y + b_ * (d / 2 + e), z + h + c_) for a in (-1, 1) for b_, c_ in ((-1, 0), (1, 0), (0, d * .42))], [(0, 2, 5, 3), (1, 4, 5, 2), (0, 1, 2), (3, 5, 4)], rf); [box((x + w * q, y - d / 2 - .05, z + h * .5), (1.2, .2, 1.9), dk) for q in (-.3, 0, .3)]
     cam((0, 0, 26), (90.5, 0, 0), lens=18)
-elif which == 'city':
-    F = (.66, .71, .73); s = reset(40, (.9, .95, 1), 1.1, .9, (45, 0, 30)); fm = []
-    for k in range(4):
-        m = mat(f'f{k}', rough=.9); nt = m.node_tree; im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.abspath(f'{PL}/../fa/facade{k}.png')); nt.links.new(im.outputs[0], next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']); fm.append(mist(m, F, 60, 800))
-    rf = mist(mat('rf', (.3, .15, .09), .9, tex='roof', scale=7), F, 60, 800); br = mist(mat('br', rough=.9, tex='brick', scale=5), F, 60, 800); wh = mist(mat('wh', (.6, .58, .54), .8), F, 60, 800); gr = mist(mat('gn', (.16, .26, .22), .6), F, 60, 800)
-    def house(x, y, n, h, k):
-        w = 10 * n; d = 14; o = obj('h', [(x - w / 2, y, 0), (x + w / 2, y, 0), (x + w / 2, y, h), (x - w / 2, y, h), (x - w / 2, y + d, 0), (x - w / 2, y + d, h), (x + w / 2, y + d, 0), (x + w / 2, y + d, h)], [(0, 1, 2, 3), (4, 0, 3, 5), (1, 6, 7, 2)], fm[k]); uv = o.data.uv_layers.new()
-        for i, c in enumerate([(0, 0), (n, 0), (n, 1), (0, 1), (0, 0), (1.4, 0), (1.4, 1), (0, 1), (0, 0), (1.4, 0), (1.4, 1), (0, 1)]): uv.data[i].uv = c
-        e = .7; obj('r', [(x - w / 2 - e, y - e, h), (x + w / 2 + e, y - e, h), (x + w / 2 + e, y + d + e, h), (x - w / 2 - e, y + d + e, h), (x - w / 2 + 3, y + d / 2, h + 3.2), (x + w / 2 - 3, y + d / 2, h + 3.2)], [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)], rf)
-        for j in range(n * 2): box((x + r.uniform(-.4, .4) * w, y + r.uniform(3, 11), h + 2.8), (.9, .9, 2.6), br)
-    for row in range(13):
-        y = 120 + row * 45; x = -(y * 1.35 + 60)
-        while x < y * 1.35 + 60: n = r.choice((1, 1, 2, 2, 3)); house(x + n * 5, y + r.uniform(-9, 9), n, r.uniform(11, 17) + row * .35, r.randrange(4)); x += n * 10 + r.choice((0, 0, 0, .5, 4))
-    def camp(x, y, h, w=9):
-        box((x, y, h / 2), (w, w, h), br); [box((x + i * w * .3, y - w / 2, h / 2), (w * .12, .6, h), br) for i in (-1.5, -.5, .5, 1.5)]; box((x, y, h + .5), (w * 1.15, w * 1.15, 1.4), wh); [box((x + i * w * .22, y - j * w * .4, h + 4.5), (w * .09, w * .09, 7), wh) for i in (-2, -1, 0, 1, 2) for j in (-1, 1)]; box((x, y, h + 4.5), (w * .7, w * .7, 7), br)
-        box((x, y, h + 8.6), (w * 1.15, w * 1.15, 1.2), wh); box((x, y, h + 11), (w * .9, w * .9, 4), br); obj('p', [(x + a * w * .5, y + b * w * .5, h + 13) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(x, y, h + 27)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], gr)
-    def dome(x, y, R_, z): lathe((x, y, 0), [(R_ * 1.02, 0), (R_ * 1.02, z), (R_ * 1.12, z), (R_ * 1.12, z + 1.5), (R_, z + 1.5)], wh, 24); lathe((x, y, z + 1.5), [(R_ * math.cos(a * math.pi / 20), R_ * 1.15 * math.sin(a * math.pi / 20)) for a in range(10)], gr, 24); lathe((x, y, z + R_ * 1.15), [(R_ * .2, 0), (R_ * .2, R_ * .4), (R_ * .24, R_ * .4), (.02, R_ * .75)], wh, 12)
-    camp(-46, 330, 66, 12); camp(150, 470, 48); camp(-250, 430, 50); camp(300, 380, 40, 7); dome(95, 390, 15, 26); dome(128, 405, 9, 22); dome(-170, 480, 14, 26); cam((0, 0, 34), (90, 0, 0), lens=18)
-else:
-    F = (.44, .50, .50); s = reset(40, (.8, .9, 1), .9, 1, (50, 0, 40)); g = mist(mat('g', (.03, .05, .02), .95), F, 120, 1700)
-    def hf(x, y): v = max(0, (y - 250) / 1500); k = .5 + .5 * math.sin(x / 190 + 1.3 * fb(x, y, 500)); return 430 * v * (.25 + 1.1 * k ** 2.2) * (1 + .4 * fb(x, y, 260)) + 30 * abs(x / 300) ** 1.3 + 9 * fb(x, y, 60) - 5
-    terrain(hf, -1700, 1700, 130, 1800, (300, 200), g); me, tm = tree((.035, .065, .022), 1); mist(tm, F, 120, 1700)
-    for i in range(26000):
-        y = 140 + 1500 * r.random() ** 1.6; x = r.uniform(-1, 1) * (160 + y * 1.1); h = r.uniform(11, 24) * (1 + .5 * (r.random() < .06)); inst(me, Matrix.Translation((x, y, hf(x, y) - 3)) @ Matrix.Rotation(r.uniform(0, 6), 4, 'Z') @ Matrix.Diagonal((h * .8, h * .8, h, 1)))
-    cam((0, 0, 20), (91, 0, 0), lens=18)
+elif which == 'eljem':  # the olive plain of the Sahel, far hills and the sea haze
+    F = (.72, .75, .74); s = reset(40, (.72, .85, 1), .75, 2.8, (50, 0, 60)); g = mist(mat('g', rough=.95, tex='sand', scale=70, tint=(.92, .80, .62)), F, 250, 3600); far = mist(mat('far', (.20, .19, .16), .95), F, 800, 5200)
+    def hf(x, y): return 7 * fb(x, y, 400) + 2 * fb(x, y, 80) + 26 * max(0, (y - 900) / 1800) + .010 * max(0, abs(x) - 250) - 12
+    terrain(hf, -3000, 3000, 130, 2900, (260, 160), g); terrain(lambda x, y: (150 + 190 * fb(x, 0, 1100) + 60 * fb(x, 5, 260)) * math.exp(-((y - 4300) / 500) ** 2) + 8, -5200, 5200, 3700, 4600, (460, 20), far)
+    me, tm = tree((.10, .125, .065), 1); mist(tm, F, 250, 3600)
+    for j in range(105):
+        y = 210 + j * 15 * (1 + j / 90)
+        for i in range(-62, 63):
+            x = i * 15 * (1 + j / 110) + r.uniform(-2, 2)
+            if fb(x, y, 330, 2) > -.16: h = r.uniform(5.5, 8); inst(me, Matrix.Translation((x, y + r.uniform(-2, 2), hf(x, y) - .8)) @ Matrix.Diagonal((h * 1.1, h * 1.1, h, 1)))
+    wl = mist(mat('wl', (.80, .75, .64), .9), F, 250, 4300)
+    for cx, cy, n in ((-420, 1100, 70), (560, 1350, 60)):
+        for i in range(n): x, y = cx + r.gauss(0, 110), cy + r.gauss(0, 40); h = r.uniform(5, 10); box((x, y, hf(x, y) + h / 2), (r.uniform(10, 18), 12, h), wl)
+        box((cx, cy, hf(cx, cy) + 18), (7, 7, 36), wl)
+    cam((0, 0, 30), (90, 0, 0), lens=18)
+elif which == 'sidi':
+    F = (.60, .73, .84); s = reset(40, (.7, .85, 1), .75, 2.6, (48, 0, 40)); wl = mist(mat('wl', (.84, .82, .77), .9), F, 300, 5200); bl = mist(mat('bl', (.03, .15, .46), .5), F, 300, 5200); g = mist(mat('g', (.17, .19, .075), .95, tex='grass', scale=60, tint=(1.0, .95, .7)), F, 250, 4300); far = mist(mat('far', (.13, .17, .19), .95), F, 800, 5600); sea = mist(mat('sea', (.018, .15, .24), .25), F, 500, 4600); me, tm = tree((.05, .085, .03), 1); mist(tm, F, 300, 5200); me2, tm2 = tree((.035, .065, .028), 0); mist(tm2, F, 300, 5200)
+    obj('sea', [(-6000, 100, 0), (6000, 100, 0), (6000, 9000, 0), (-6000, 9000, 0)], [(0, 1, 2, 3)], sea)
+    def mt(x, y): q = (x - 700) / 1.0; return max(-5, 640 * math.exp(-(q / 420) ** 2) + 590 * math.exp(-((q - 820) / 380) ** 2) + 210 * math.exp(-((q - 350) / 1500) ** 2) + 120 * fb(x, y, 500) * math.exp(-((q - 350) / 1500) ** 2) - 24) * math.exp(-((y - 5200) / 700) ** 2) - 2   # Boukornine, the two-horned mountain
+    terrain(mt, -2600, 4200, 4200, 6000, (420, 50), far)
+    def hl(x, y): q = math.exp(-((x + 520) / 420) ** 2 - ((y - 900) / 330) ** 2); return 205 * q ** .8 * (1 + .16 * fb(x, y, 130)) + 3 * fb(x, y, 40) - 9
+    terrain(hl, -1500, 400, 420, 1700, (260, 180), g)
+    for i in range(2600):
+        x, y = r.gauss(-520, 330), r.gauss(880, 200); z = hl(x, y)
+        if z > 4: h = r.uniform(6, 13); inst(me if r.random() < .8 else me2, Matrix.Translation((x, y, z - 1)) @ Matrix.Scale(h, 4))
+    def cube(x, y, z, a, b, h): box((x, y, z + h / 2 - 3), (a, b, h + 6), wl); box((x, y, z + h + .25), (a + .5, b + .5, .5), wl); [box((x + a * (j - .5) * .8, y - b / 2 - .05, z + h * q), (1.3, .2, 1.9), bl) for j in (.15, .5, .85) for q in (.3, .72) if r.random() < .7]
+    for i in range(420):
+        x, y = r.gauss(-500, 165), r.gauss(800, 110); z = hl(x, y)
+        if z > 25: cube(x, y, z, r.uniform(9, 19), r.uniform(9, 16), r.uniform(6, 12)); 
+        if z > 25 and r.random() < .13: lathe((x, y, z + 11), [(5.2 * math.cos(a * math.pi / 16), 5 * math.sin(a * math.pi / 16)) for a in range(9)], wl, 18)
+    x, y = -480, 790; z = hl(x, y); box((x, y, z + 20), (9, 9, 44), wl); box((x, y, z + 42.5), (11, 11, 1.5), wl); box((x, y, z + 48), (5, 5, 11), wl); lathe((x, y, z + 53.5), [(3.6, 0), (.05, 6)], mist(mat('gt', (.05, .26, .16), .4), F, 300, 5200), 4); [box((x + q * 2.4, y - 4.6, z + 34), (1.6, .3, 6), bl) for q in (-1, 0, 1)]
+    for i in range(16): x, y = r.uniform(-250, 1500), r.uniform(700, 2600); obj('sail', [(x, y, 1), (x + 9, y, 1), (x + 1, y, 19)], [(0, 1, 2)], wl); box((x + 3, y, 1), (14, 3, 2), bl)
+    cam((0, 0, 30), (90, 0, 0), lens=18)
+elif which == 'djerba':  # open sea, a low palm shore and a small white mosque
+    F = (.58, .76, .86); s = reset(40, (.7, .85, 1), .7, 2.8, (52, 0, 40)); wl = mist(mat('wl', (.84, .82, .77), .9), F, 300, 3800); sea = mist(mat('sea', (.016, .22, .27), .25), F, 400, 4200); g = mist(mat('g', rough=.95, tex='sand', scale=40, tint=(1.0, .97, .9)), F, 250, 3600); bl = mist(mat('bl', (.03, .15, .46), .5), F, 300, 3800); fm = mist(mat('pf', (.07, .11, .04), .8), F, 250, 3600); tk = mist(mat('tk', (.12, .08, .05), .9), F, 250, 3600)
+    obj('sea', [(-6000, 100, 0), (6000, 100, 0), (6000, 9000, 0), (-6000, 9000, 0)], [(0, 1, 2, 3)], sea)
+    def hf(x, y): return 9 * math.exp(-((x + 820) / 620) ** 4 - ((y - 900) / 190) ** 2) * (1 + .5 * fb(x, y, 120)) - 1.5
+    terrain(hf, -1900, 200, 600, 1300, (220, 90), g)
+    for i in range(330):
+        x, y = r.uniform(-1450, -190), r.gauss(880, 70); z = hf(x, y)
+        if z < 1: continue
+        h = r.uniform(9, 17); tube([(x, y, z - 2), (x + .5, y, z + h)], .35, tk, 5)
+        for k in range(11): a = k * 2.4; q = [(x + .5 + math.cos(a) * u * 4.2, y + math.sin(a) * u * 4.2, z + h + 2.2 * u - 4.6 * u * u) for u in (0, .33, .66, 1)]; obj('fr', [(p[0], p[1], p[2] + e * .5 * (1 - i / 4)) for i, p in enumerate(q) for e in (-1, 1)], [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)], fm)
+    def dome(x, y, z, R_): lathe((x, y, z), [(R_ * math.cos(a * math.pi / 16), R_ * math.sin(a * math.pi / 16)) for a in range(9)], wl, 20)
+    for i in range(42):
+        x, y = r.uniform(-1250, -260), r.gauss(850, 30); z = hf(x, y); w, h = r.uniform(9, 17), r.uniform(5, 8); box((x, y, z + h / 2), (w, 11, h + 3), wl); [box((x + w * q, y - 5.6, z + h * .5), (1.3, .2, 2), bl) for q in (-.3, .3)]
+        if r.random() < .5: dome(x, y, z + h + 1.3, 4)
+    box((-420, 800, 9), (26, 20, 18), wl); dome(-424, 800, 18, 8); lathe((-402, 796, 0), [(4.4, 0), (3.6, 32), (4.4, 32), (4.4, 34), (2.4, 34), (2.4, 41), (.05, 47)], wl, 16)
+    for i in range(18): x, y = r.uniform(-100, 1700), r.uniform(600, 2600); obj('sail', [(x, y, 1), (x + 9, y, 1), (x + 1, y, 19)], [(0, 1, 2)], wl); box((x + 3, y, 1), (14, 3, 2), bl)
+    cam((0, 0, 30), (90, 0, 0), lens=18)
+elif which == 'sahara':
+    F = (.83, .66, .47); s = reset(40, (.75, .85, 1), .7, 3.0, (62, 0, 70)); g = mist(mat('g', rough=.95, tex='sand', scale=40, tint=(1.0, .93, .85)), F, 250, 3800); rk = mist(mat('rk', rough=.95, tex='sandstone', scale=90, tint=(.95, .80, .66)), F, 400, 4300)
+    def rid(x, y, s_): v = noise.noise(Vector((x / s_, y / s_ * .75, 2.2))); return (1 - min(1, abs(v) * 2.1)) ** 1.5
+    def hf(x, y): d = min(1, max(0, (y - 120) / 500)); return d * (62 * rid(x + 30 * fb(x, y, 200, 3), y, 330) + 20 * rid(x + 90, y + 40, 120)) * (.75 + .5 * y / 2000) + .25 * abs(x) ** .8 - 22
+    terrain(hf, -2100, 2100, 130, 2100, (520, 300), g)
+    def mt(x, y): return max(0, (y - 2500) / 900) * (210 + 150 * fb(x, 0, 800)) * (1 + .25 * abs(noise.noise(Vector((x / 90, y / 300, 0))))) - 20
+    terrain(lambda x, y: min(mt(x, y), 300 + 30 * fb(x, 7, 300)), -4200, 4200, 2400, 3500, (420, 60), rk)
+    wl = mist(mat('wl', rough=.95, tex='sandstone', scale=12, tint=(1.0, .85, .68)), F, 250, 3800); dk = mist(mat('dk', (.05, .03, .02), .9), F, 250, 3800)  # ksar: stacked ghorfas
+    for lx, ly, N_ in ((-330, 760, 20), (420, 980, 14)):
+        for i in range(N_):
+            for j in range(r.choice((2, 3, 3, 4))): x = lx + i * 7.2; z = hf(lx + N_ * 3.6, ly) + 3 + j * 6.5; box((x, ly + 5, z + 1.6), (7.1, 10, 6.6), wl); o = lathe((x, ly, z + 4.9), [(3.5, 0), (3.5, 10)], wl, 16); o.rotation_euler = (-math.pi / 2, 0, 0); box((x, ly - .2, z + 1.6), (2.0, .4, 3.4), dk)
+    fm = mist(mat('pf', (.09, .12, .04), .8), F, 250, 3800); tk = mist(mat('tk', (.12, .08, .05), .9), F, 250, 3800)
+    for i in range(230):
+        c = r.choice(((-250, 700), (-200, 690), (480, 930), (90, 560))); x, y = c[0] + r.gauss(0, 60), c[1] + r.gauss(0, 22); z = hf(x, y); h = r.uniform(9, 17); tube([(x, y, z - 2), (x + .5, y, z + h)], .35, tk, 5)
+        for k in range(13): a = k * 2.4; q = [(x + .5 + math.cos(a) * u * 4.2, y + math.sin(a) * u * 4.2, z + h + 2.2 * u - 4.6 * u * u) for u in (0, .33, .66, 1)]; obj('fr', [(p[0], p[1], p[2] + e * .5 * (1 - i / 4)) for i, p in enumerate(q) for e in (-1, 1)] , [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)], fm)
+    cam((0, 0, 34), (90, 0, 0), lens=18)
 s.camera.data.shift_y = .16; render(f'{OUT}/bd_{which}.png', 2048, 1024); print(which, flush=True)

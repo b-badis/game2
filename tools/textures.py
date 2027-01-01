@@ -96,3 +96,16 @@ save('mud', grade(photo('forrest_ground_03_2k_jpg/forrest_ground_03_diff_2k.jpg'
 b = photo('bark_brown_02_2k_jpg/bark_brown_02_diff_2k.jpg'); save('bark', grade(b, .8, (.85, .85, .8)), 84, (512, 512))
 p = photo('brown_planks_04_2k_jpg/brown_planks_04_diff_2k.jpg'); save('planks', grade(p, .65, (.72, .70, .68)), 85, (512, 512))
 a = gr / blur(gr, 120) * .42; save('stone', grade(a, .6, (1.05, 1.0, .92)) * (1 + .07 * fbm(1.6, 77))[..., None], 85, (512, 512)); save('stone_n', photo('rock_05_2k_jpg/rock_05_nor_2k.jpg'), 86, (512, 512))
+# --- Tunisia: rippled sand, sandstone, painted tiles
+q = np.sin((Y * 15 + .55 * fbm(2.1, 201) + .10 * fbm(1.5, 202)) * 2 * np.pi); q = .5 + .5 * q; q = q ** 1.4; sg = fbm(.35, 203); sd = photo('sandstone_cracks_2k_jpg/sandstone_cracks_diff_2k.jpg'); tone = np.array([.80, .565, .325])
+save('sand', tone * (.86 + .15 * q + .035 * sg + .045 * fbm(1.8, 204))[..., None], 86); save('sand_n', normal(blur(q * 1.0 + .05 * sg, .7), 5), 88, (512, 512))
+save('sandstone', grade(sd / blur(sd, 120) * sd.mean((0, 1)), .85, (.86, .80, .74)) * (1 + .10 * np.sin((Y * 9 + .35 * fbm(1.9, 206)) * 2 * np.pi) + .06 * fbm(1.4, 207))[..., None], 86); save('sandstone_n', photo('sandstone_cracks_2k_jpg/sandstone_cracks_nor_2k.jpg'), 88, (512, 512))
+def tile(u, v, k):
+    """one glazed tile, 4-fold symmetric: k picks the motif"""
+    a, b = np.abs(u - .5) * 2, np.abs(v - .5) * 2; r = np.hypot(a, b); t = np.arctan2(b, a); W_, Bl, Gn, Ye, Br = [np.array(c) for c in ((.86, .84, .76), (.05, .17, .46), (.06, .36, .25), (.80, .52, .09), (.22, .10, .05))]; c = np.ones(u.shape + (3,)) * W_
+    def p(m, col): c[m] = col
+    if k == 0: p(r > 1.16, Gn); p(np.abs(r - 1.1) < .05, Bl); pe = .30 + .42 * np.abs(np.cos(4 * t)); p(r < pe, Bl); p(r < pe - .11, Ye); p(r < .17, Gn)
+    elif k == 1: s_ = np.maximum(a + b, 0); p(s_ > 1.45, Bl); p(np.abs(s_ - 1.3) < .06, Ye); p(np.maximum(a, b) < .60, Gn); p(s_ < .84, Bl); p(s_ < .62, W_); p(r < .24, Ye)
+    else: p((np.abs(a - b) < .17), Bl); p(r < .52, W_); p(np.abs(r - .47) < .07, Bl); p(np.maximum(a, b) > .86, Ye); p(r < .27 + .06 * np.cos(8 * t), Gn); p(r < .11, Ye)
+    return c
+n = 4; u, v = X * n % 1, Y * n % 1; ix = (np.floor(X * n) + np.floor(Y * n)).astype(int) % 2; z = np.where(ix[..., None] == 0, tile(u, v, 0), tile(u, v, 1)); g = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)); z = z * (1 + .07 * fbm(1.2, 211))[..., None]; z = mix(np.array([.55, .50, .42]), z, ss(.008, .022, g)); save('zellige', z, 88, (512, 512))
