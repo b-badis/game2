@@ -52,6 +52,9 @@ export function materials(props) {
     wood: surf({ map: t('bark'), box: 1, scale: .6, gloss: .4 }),
   }); return M;
 }
+const LOW = new Map(), HIGH = new Map();
+/** far pieces of scenery show their small copies of the models */
+export function detail(o, far) { if (!LOW.size) { for (const k in P) if (P[k + "_lo"]) { LOW.set(P[k].geo, P[k + "_lo"].geo); HIGH.set(P[k + "_lo"].geo, P[k].geo); } LOW.set(0, 0); } if (o.far === far) return; o.far = far; for (const m of o.children) if (m.isInstancedMesh) { const g = (far ? LOW : HIGH).get(m.geometry); if (g) m.geometry = g; } }
 class Chunk {
   constructor(seed) { this.g = {}; this.r = rnd(seed); this.seed = seed; this.lamps = []; this.put = []; }
   m(k) { if (!this.g[k]) (this.g[k] = new Geo()).chunk = this; return this.g[k]; }

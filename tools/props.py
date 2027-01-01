@@ -265,5 +265,6 @@ take('corks', [(lambda o: (setattr(o, 'rotation_euler', (1.5708, 0, .1 * math.si
 sl = [lathe((0, 0, 0), [(.13, 0), (.13, .08), (.06, .16), (.045, .3), (.035, 2.3), (.05, 2.35)], ir, 10), box((0, 0, 2.66), (.20, .20, .34), gl), box((0, 0, 2.47), (.30, .30, .05), ir), lathe((0, 0, 2.86), [(.24, 0), (.20, .05), (.05, .18), (.03, .26), (.001, .28)], ir, 8)] + [box((a * .125, b * .125, 2.66), (.025, .025, .36), ir) for a in (-1, 1) for b in (-1, 1)]; take('lamp', sl, ao=False)
 fx = ['torso', 'head', 'goggles', 'armL', 'armR', 'legL', 'legR', 'pack']; [P.pop(k, None) for k in ('goggles',)] if 0 else None; bake([fx] + [[k] for k in P if k not in fx])
 # ------------------------------------------------------------------ pack
+for k, n in dict(cactus=340, column=300, columnS=260, columnM=200, columnB=200, capital=180, jars=240, jarbig=200, tank=110, crate=260, barrel=160, corks=300, cage=260, lamp=90).items(): lighter(k, n)  # seen from far away
 for k in ('goggles', 'gondola', 'boat', 'croc', 'crocx', 'lily', 'lotus'): P.pop(k)  # older models, not used in the game
 pack()

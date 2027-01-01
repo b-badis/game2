@@ -222,7 +222,7 @@ take('handle', [tube([(-.42, 0, 0), (.42, 0, 0)], .035, wd, 8)] + [tube([(e * .3
 ONLY = os.environ.get('ONLY')
 if ONLY: [P.pop(k) for k in list(P) if k not in ONLY.split(',')]
 bake([[k] for k in P])
-for k, n in (('horses', 3600), ('chariot', 2600), ('legD', 200), ('legP', 200)): k in P and lighter(k, n)
+for k, n in (('horses', 3600), ('chariot', 2600), ('legD', 200), ('legP', 200), *((k, 900) for k in ('man', 'man2', 'woman', 'woman2', 'kid', 'kid2', 'elder', 'nomad'))): k in P and lighter(k, n)
 pack()
 if len(sys.argv) > 2:
     for o in list(bpy.context.scene.objects): 

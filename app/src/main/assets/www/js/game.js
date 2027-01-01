@@ -1,6 +1,6 @@
 // Foxwave: track, rider physics, obstacles, camera and interface.
 import { Shadows, T, U, V3, C, surf, tex, pending, sky, backdrop, water, Puffs, Post, props, WAKE } from './gfx.js';
-import { L, WORLDS, build, materials, M, ss, mix, Geo, rnd } from './world.js';
+import { L, WORLDS, build, materials, M, ss, mix, Geo, rnd, detail } from './world.js';
 import { Hero } from './hero.js';
 import { rug } from './tunisia.js';
 import { plant } from './world.js';
@@ -21,9 +21,11 @@ let ren; try { ren = new T.WebGLRenderer({ canvas: $('c'), antialias: false, pow
 ren.outputColorSpace = T.LinearSRGBColorSpace; ren.toneMapping = T.NoToneMapping; ren.autoClear = true; ren.info.autoReset = false;
 const scene = new T.Scene(), root = new T.Group(), cam = new T.PerspectiveCamera(64, 1, .3, 3200), post = new Post(ren), sun = new Shadows(ren); scene.add(root); scene.matrixWorldAutoUpdate = true;
 // quality: [pixel ratio cap, msaa, mirror, blur taps]
-const QL = [[1, 0, 0, 1], [1.35, 2, 0, 4], [1.75, 4, 1, 4], [2.5, 4, 1, 6]]; const tilt = makeTilt(LS); let bar = 4, good = 0;
-let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : LS.get('auto2', 2), W = 1, HH = 1;
-function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr); sun.off = ql < 1; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms, ql > 1); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
+const QL = [[1, 0, 0, 1], [1.35, 2, 0, 4], [1.75, 4, 1, 4], [2.5, 4, 1, 6]]; const tilt = makeTilt(LS); let bar = 9, good = 0;
+/* automatic quality goes down by small steps: [level, share of the resolution] */
+const LAD = [[0, .6], [0, .75], [0, 1], [1, .85], [1, 1], [2, .8], [2, 1], [3, .8], [3, 1]]; let lv = clamp(LS.get('auto3', 5), 0, 8), rs = 1;
+let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : LAD[lv][0], W = 1, HH = 1;
+function resize() { const w = innerWidth, h = innerHeight, [pr, ms, , taps] = QL[ql], r = Math.min(devicePixelRatio || 1, pr) * (rs = qset < 0 && !Q.has('q') ? LAD[lv][1] : 1); sun.off = ql < 1; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(W, HH, false); post.size(W, HH, ms, ql > 1); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1; }
 addEventListener('resize', resize);
 
 let blob, P, hero, wat, puffs, skyM, bd = {}, W0 = null, wi = 0, loop = 0, ready = false, acts, life, ghost, LK, seed = 1, rec = null, gho = null, rw = rnd(1);
@@ -181,7 +183,7 @@ function update(dt) {
 }
 const spawnM = new T.Object3D(), camT = V3(0, 0, 0);
 function draw() {
-  for (const o of root.children) if (!o.tagged) sun.tag(o, 2); sun.run(scene, V3(0, 0, -G.s - 42), V3(G.x, G.y, -G.s - 6));
+  for (const o of root.children) if (!o.tagged) sun.tag(o, 2); for (const r of chunks) detail(r.o, r.i * L > G.s + 80); const own = new Set(chunks.map(r => r.o)); sun.run([...own], root.children.filter(o => !own.has(o)), V3(0, 0, -G.s - 42), V3(G.x, G.y, -G.s - 6));
   const u = wat.userData.u, mir = QL[ql][2] && segAt(G.s).n !== 'road'; ren.info.reset(); cam.updateMatrixWorld(); wat.visible = segAt(G.s - 20).n !== 'road' || segAt(G.s + 290).n !== 'road';
   if (mir) { root.scale.y = -1; U.uMirror.value = 1; const w = wat.visible; wat.visible = puffs.mesh.visible = false; for (const r of chunks) if (r.i * L > G.s + 200) r.o.visible = false; if (ql < 2) for (const r of chunks) for (const m of r.o.children) if (m.userData.small) m.visible = false; ren.setRenderTarget(post.mirror); ren.render(scene, cam); for (const r of chunks) { r.o.visible = true; if (ql < 2) for (const m of r.o.children) m.visible = true; } root.scale.y = 1; U.uMirror.value = 0; wat.visible = w; puffs.mesh.visible = true; u.mir.value = post.mirror.texture; } u.uMir.value = mir ? 1 : 0;
   ren.setRenderTarget(post.scene); ren.render(scene, cam); post.run(cam);
@@ -209,7 +211,7 @@ function setPause(p) { if (p && G.mode === 'gp') { if (gp.S.told) return; gp.gas
 const bankRun = () => { if (G.mode === 'pause' && !gp?.S.on) { mt.earn(G.lan - (G.banked || 0)); G.banked = G.lan; mt.flush(); } };
 function toMenu() { tilt.stop(); bankRun(); gp?.exit(); delete document.body.dataset.gp; snd.pause(false); ui.tut(-1); Object.assign(G, { mode: 'menu', wi: undefined, sunk: false, inv: 0, air: false, fly: false, tut: -1, mg: 0, v: 5, mc: 1, cf: 0, boost: 0, cam: 0, sw: null, storm: 0, y: 0, deck: null }); gho = null; goalT = 0; ui.act(-1); ui.ghost(null); hero.flip = 0; camT.set(0, 0, 0); view(from); ui.site(from); ui.menu(); ui.show('menu'); last = 0; }
 const btn = (id, f) => $(id).addEventListener('click', f); btn('go', () => play()); btn('re', () => gho ? play(gho) : play()); btn('md', () => { ui.mood(cycle()); snd.fx('ui'); view(from); G.flash = .6; }); btn('pz', () => setPause(true)); btn('ct', () => setPause(false)); btn('hm', toMenu); btn('hm2', toMenu); btn('gon', goOn); btn('skip', endTut);
-let sound = LS.get('snd', true); const lab = () => { $('gq').textContent = `${t.g} : ${qset < 0 ? t.auto : t.q[qset]}`; $('sq').textContent = `${t.s} : ${sound ? t.yes : t.no}`; }; btn('gq', () => { qset = qset >= 3 ? -1 : qset + 1; LS.set('q', qset); ql = qset < 0 ? LS.get('auto2', 2) : qset; bar = 4; resize(); lab(); if (G.mode === 'pause') (gp.S.on ? gp : { draw }).draw(); }); btn('sq', () => { sound = !sound; LS.set('snd', sound); snd.mute(!sound); lab(); }); snd.mute(!sound); lab();
+let sound = LS.get('snd', true); const lab = () => { $('gq').textContent = `${t.g} : ${qset < 0 ? t.auto : t.q[qset]}`; $('sq').textContent = `${t.s} : ${sound ? t.yes : t.no}`; }; btn('gq', () => { qset = qset >= 3 ? -1 : qset + 1; LS.set('q', qset); ql = qset < 0 ? LAD[lv][0] : qset; bar = 9; resize(); lab(); if (G.mode === 'pause') (gp.S.on ? gp : { draw }).draw(); }); btn('sq', () => { sound = !sound; LS.set('snd', sound); snd.mute(!sound); lab(); }); snd.mute(!sound); lab();
 document.addEventListener('visibilitychange', () => { if (document.hidden) { setPause(true); snd.pause(true); } else if (G.mode !== 'pause') snd.pause(false); last = 0; });
 window.onAndroidPause = () => { setPause(true); snd.pause(true); }; window.onAndroidResume = () => { if (G.mode !== 'pause') snd.pause(false); last = 0; }; window.onAndroidBack = () => { if (ui.back()) return 'stay'; if (G.mode === 'load') return 'stay'; if (G.mode === 'gp') { gp.S.told ? toMenu() : setPause(true); return 'stay'; } if (G.mode === 'play') { setPause(true); return 'stay'; } if (G.mode === 'pause' || G.mode === 'over') { toMenu(); return 'stay'; } return 'exit'; };
 ui.init({ play: () => play(), race, send, last: () => LS.get('gl', ''), bestRun: () => LS.get('gb', ''), pick: pickSite, start: i => { if (G.mode !== 'menu') { from = i; LS.set('site', i); toMenu(); } pickSite(i); }, dress: () => hero.dress(mt.OUTFITS[mt.D.fit]), fx: n => { snd.start(); snd.fx(n); } }); mt.onNews((a, b, n) => { ui.news(a, b, n); snd.fx('ring'); });
@@ -225,12 +227,20 @@ let lastRace = null; async function startRace(i, o) {
 }
 tilt.changed = () => gpui.ctl(); btn('cq', () => { tilt.setMode(tilt.mode === 'tilt' ? 'touch' : 'tilt'); if (tilt.mode === 'tilt') { tilt.stop(); tilt.start(); } }); btn('nq', () => { tilt.setSens((tilt.sens + 1) % 3); gpui.ctl(); }); btn('aq', () => tilt.set('assist', !tilt.assist)); btn('zq', () => { tilt.center(); $('zq').textContent = t.cen2; }); btn('pz2', () => setPause(true)); btn('rst', () => startRace(...lastRace));
 // ---------------------------------------------------------------- main loop
-let last = 0, acc = 0, fn = 0, ft = 0, warm = 0;
+let last = 0, acc = 0, fn = 0, ft = 0, warm = 0, even = 1 / 60, debt = 0, quick = 1, calm = LS.get('calm', 0); if (calm) window.AndroidScreen?.calm();
+/** too slow: a small step down in sharpness within a second; smooth for a while outside a race: try one step up */
+function pace(dt) {
+  if (warm < 30) { warm++; return; } ft += dt; quick = Math.min(quick, dt + .0008); if (++fn < 45) return; const m = ft / fn; fn = ft = 0; const fast = quick; quick = 1;
+  if (!calm && fast < .0135 && m > .0105 && m < .0165) { calm = 1; LS.set('calm', 1); window.AndroidScreen?.calm(); warm = 0; return; } /* a 90 or 120 Hz screen that is missed every other time looks worse than a steady 60 */
+  if (qset >= 0 || Q.has('q')) return; const go = d => { lv = clamp(lv + d, 0, 8); ql = LAD[lv][0]; good = warm = 0; LS.set('auto3', lv); resize(); };
+  if (m > .0186 && lv > 0) { bar = lv; go(m > .026 ? -2 : -1); } else if (m < .0176 && G.mode !== 'gp') { if (++good >= 14 && lv + 1 < bar) go(1); } else good = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame); if (!ready || document.hidden) return; if (!last) { last = now; return; } let dt = (now - last) / 1000; last = now; if (G.mode === 'pause' || G.mode === 'load') return;
-  // automatic quality: step down when the phone cannot hold ~50 fps
-  if (qset < 0 && !Q.has('q')) { if (warm < 60) warm++; else if (dt < .2) { ft += dt; if (++fn >= 100) { /* too slow: one step down and never back to that level; smooth for 15 s: try one step up */ if (ft / fn > .0205 && ql > 0) { bar = ql--; good = 0; LS.set('auto2', ql); resize(); warm = 0; } else if (ft / fn < .0178 && ++good >= 8 && ql + 1 < bar && ql < 3) { ql++; good = 0; LS.set('auto2', ql); resize(); warm = 0; } fn = ft = 0; } } }
-  dt = Math.min(dt, .05); acc = dt; const n = dt > .024 ? 2 : 1; if (G.mode === 'gp') { for (let i = 0; i < n; i++) gp.update(dt / n); gp.draw(); return; } for (let i = 0; i < n; i++) update(dt / n); draw();
+  if (dt < .25) pace(dt);
+  /* pictures do not arrive at even intervals: moving by the raw interval makes the road tremble, so the steps are evened out and the difference is paid back little by little */
+  if (dt > .1) { even = 1 / 60; debt = 0; dt = .05; } else { even += (dt - even) * .12; debt += dt - even; const a = debt * .1; debt -= a; dt = Math.max(.002, even + a); } dt = Math.min(dt, .05); acc = dt;
+  if (G.mode === 'gp') { gp.update(dt); gp.draw(); return; } const n = dt > .024 ? 2 : 1; for (let i = 0; i < n; i++) update(dt / n); draw();
 }
 let ATL;
 async function boot() {

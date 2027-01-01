@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Share(), "AndroidShare");
         web.addJavascriptInterface(tilt, "AndroidTilt");
+        web.addJavascriptInterface(new Screen(), "AndroidScreen");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -103,6 +104,23 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideBars();
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** When the phone cannot fill a 90 or 120 Hz screen, a steady 60 Hz looks smoother. */
+    private final class Screen {
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void calm() {
+            runOnUiThread(() -> {
+                Display.Mode cur = getWindowManager().getDefaultDisplay().getMode(), best = null;
+                for (Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+                    if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight() && m.getRefreshRate() > 58 && (best == null || m.getRefreshRate() < best.getRefreshRate())) best = m;
+                if (best == null) return;
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(lp);
+            });
+        }
     }
 
     /** Lets the game open the system share sheet with a run as plain text. Only the app's own pages are ever loaded. */
@@ -167,14 +185,14 @@ public class MainActivity extends Activity {
             roll = NONE;
             if (!on || !wanted) return;
             count = 0;
-            manager().registerListener(this, sensor(), SensorManager.SENSOR_DELAY_GAME);
+            manager().registerListener(this, sensor(), 10_000);
         }
 
         @Override
         @SuppressWarnings("deprecation")
         public void onSensorChanged(SensorEvent e) {
             if (count++ % 25 == 0) turned = getWindowManager().getDefaultDisplay().getRotation();
-            float k = roll == NONE || e.sensor.getType() == Sensor.TYPE_GRAVITY ? 1 : .22f; // the raw accelerometer also feels shakes
+            float k = roll == NONE || e.sensor.getType() == Sensor.TYPE_GRAVITY ? 1 : .14f; // the raw accelerometer also feels shakes
             for (int i = 0; i < 3; i++) g[i] += (e.values[i] - g[i]) * k;
             double n = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
             if (n < 1) return;

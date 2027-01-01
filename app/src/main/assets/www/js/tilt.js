@@ -1,7 +1,7 @@
 // Steering by leaning the phone. The app reads the gravity sensor; a browser uses deviceorientation.
 const D = Math.PI / 180, LOCK = [35, 26, 18], DEAD = .9, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function makeTilt(LS) {
-  const app = window.AndroidTilt; let on = false, has = false, web = null, zero = 0, acc = 0, n = 0, sm = null, pend = 0;
+  const app = window.AndroidTilt; let on = false, has = false, web = null, zero = 0, acc = 0, n = 0, sm = null, sp = 0, pend = 0;
   const T = { mode: LS.get('ctl', 'tilt'), sens: clamp(LS.get('sens', 1), 0, 2), assist: LS.get('ast', true), auto: LS.get('aut', false), vib: LS.get('vib', true) };
   T.set = (k, v) => { T[k] = v; LS.set({ assist: 'ast', auto: 'aut', vib: 'vib' }[k], v); T.changed?.(); };
   /** the next moments of the race tell how the phone is held now */
@@ -14,9 +14,9 @@ export function makeTilt(LS) {
   T.stop = () => { if (!on) return; on = false; if (app) app.stop(); else { removeEventListener('deviceorientation', seen); web = null; } };
   Object.defineProperty(T, 'active', { get: () => on && has && T.mode === 'tilt' });
   /** the way the phone is held while waiting becomes "straight ahead" */
-  T.rest = () => { const v = roll(); if (v === null) return; acc += clamp(v, -12, 12); n++; zero = acc / n; }; T.fresh = () => { acc = n = zero = pend = 0; sm = null; };
-  /** -1 … 1 */
-  T.read = () => { const r = roll(); if (r === null) return 0; if (pend > 0) { pend--; T.rest(); } sm = sm === null ? r : sm + (r - sm) * clamp(.22 + Math.abs(r - sm) * .14, 0, 1); /* steady when the hand trembles, quick when it means it */ const a = sm - zero, m = Math.abs(a); return m < DEAD ? 0 : Math.sign(a) * Math.min(1, (m - DEAD) / (LOCK[T.sens] - DEAD)) ** 1.35; };
+  T.rest = () => { const v = roll(); if (v === null) return; acc += clamp(v, -12, 12); n++; zero = acc / n; }; T.fresh = () => { acc = n = zero = pend = 0; sm = null; sp = 0; };
+  /** -1 … 1, dt = seconds since the last reading. Steady when the hand trembles, quick when it means it, and a hair ahead of the sensor's own delay */
+  T.read = (dt = 1 / 60) => { const r = roll(); if (r === null) return 0; if (pend > 0) { pend--; T.rest(); } if (sm === null) { sm = r; sp = 0; } const k = f => 1 - Math.exp(-6.283 * f * dt), p = sm; sm += (r - sm) * k(2.6 + Math.abs(r - sm) * 1.1 + Math.abs(sp) * .035); sp += ((sm - p) / Math.max(dt, .004) - sp) * k(4); const a = sm + clamp(sp * .03, -3, 3) - zero, m = Math.abs(a); return m < DEAD ? 0 : Math.sign(a) * Math.min(1, (m - DEAD) / (LOCK[T.sens] - DEAD)) ** 1.35; };
   T.setMode = m => { T.mode = m; LS.set('ctl', m); T.changed?.(); }; T.setSens = s => { T.sens = s; LS.set('sens', s); };
   return T;
 }
