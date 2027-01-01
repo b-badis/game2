@@ -50,7 +50,13 @@ attribute vec4 acol; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; vary
 #ifdef BOX
 varying vec3 vL,vLN;
 #endif
+#ifdef PROP
+attribute float kind; varying vec4 vK;
+#endif
 void main(){ vec3 p=position,n=normal; vC=vec4(pow(acol.rgb,vec3(2.2)),acol.a); vUv=uv*uS;
+#ifdef PROP
+vK=vec4(position,kind/30.);
+#endif
 #ifdef INSTANCING
 mat4 m=modelMatrix*instanceMatrix;
 #elif defined(USE_INSTANCING)
@@ -73,6 +79,11 @@ vY=w.y; vN=mat3(m)*n; vW=w.xyz; w=bend(w); vec4 v=viewMatrix*w; gl_Position=proj
 uniform sampler2D map,nmap,map2; uniform vec4 uRoad; uniform vec3 uDust; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
 #ifdef BOX
 varying vec3 vL,vLN;
+#endif
+#ifdef PROP
+varying vec4 vK;
+float h3(vec3 p){ p=fract(p*.3183+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 #endif
 void main(){ if(uMirror>.5&&vY>.03) discard;
 vec3 n=normalize(vN); if(!gl_FrontFacing&&uMirror<.5) n=-n; vec3 vd=cameraPosition-vW; float dist=length(vd); vd/=dist;
@@ -101,6 +112,15 @@ a.rgb=vC.rgb;
 #endif
 #ifdef PROP
 gl=vC.a; float em=step(.995,vC.a);
+float fur=clamp(1.-abs(vK.w-1.)*2.,0.,1.),clo=smoothstep(1.5,1.9,vK.w),px=length(fwidth(vK.xyz));
+if(fur>.01&&px<.02){ // hairs lie back and down: noise drawn out along that way, which also tips the normal
+vec3 h=vec3(0.,-.55,.835),k=vK.xyz-h*dot(vK.xyz,h)*.86; float a1=n3(k*150.),a2=n3(k*62.+7.),f1=smoothstep(.010,.003,px),f2=smoothstep(.024,.008,px); a.rgb*=1.+fur*((a1-.5)*.60*f1+(a2-.5)*.34*f2);
+vec3 g=vec3(dFdx(a1*f1+a2*f2*1.6),dFdy(a1*f1+a2*f2*1.6),0.),s1=dFdx(vW),s2=dFdy(vW); n=normalize(n-fur*.0028*(g.x*s1/max(dot(s1,s1),1e-8)+g.y*s2/max(dot(s2,s2),1e-8))); }
+if(clo>.01){ // woven stripes (3) and a checked headscarf (4): cream on dark wool, brown on pale
+float wa=smoothstep(2.6,2.95,vK.w)*(1.-smoothstep(3.1,3.5,vK.w)),wb=smoothstep(3.55,3.9,vK.w),lu=dot(a.rgb,vec3(.3,.5,.2)); vec3 o=lu>.22?a.rgb*vec3(.34,.22,.15):mix(a.rgb,vec3(.62,.55,.42),.72);
+float s=abs(vK.x)<.34?abs(vK.x):vK.y*.75+vK.z*.55,w2=fwidth(s*15.)+.02,q=abs(fract(s*15.)-.5); a.rgb=mix(a.rgb,o,wa*(1.-smoothstep(.085-w2*.5,.085+w2*.5,q))*(1.-smoothstep(.3,.8,w2)));
+vec2 t2=vec2(vK.x*.8+vK.z*.45+vK.y*.25,vK.y-vK.z*.3+vK.x*.2)*21.,f2=abs(fract(t2)-.5),w3=fwidth(t2)+.03; float ck=max(1.-smoothstep(.10-w3.x*.5,.10+w3.x*.5,f2.x),1.-smoothstep(.10-w3.y*.5,.10+w3.y*.5,f2.y)); a.rgb=mix(a.rgb,vec3(.66,.60,.48),wb*mix(ck,.36,smoothstep(.35,.9,max(w3.x,w3.y)))*.85); }
+if(clo>.01&&px<.006){ vec3 w=vK.xyz*900.; float t=sin(w.x+w.z*.5)*sin(w.y)*smoothstep(.0025,.0008,px),b1=n3(vK.xyz*vec3(38.,16.,38.)); a.rgb*=1.+clo*(t*.16+(b1-.5)*.22); }
 #endif
 a.rgb*=uTint;
 #ifdef NMAP
@@ -143,7 +163,7 @@ c+=skyc(vec3(r.x,abs(r.y),r.z))*(fr*.85+.05)*gl*clamp(up*1.6-.25,0.,1.)*sg; c+=u
 #ifdef PROP
 c=mix(c,a.rgb*vec3(4.6,3.2,2.2)*(1.+.12*sin(uCamZ*.8)),em);
 float pt=smoothstep(.45,.80,gl)*(1.-em); if(pt>.01){ float f5=pow(1.-max(dot(n,vd),0.),5.); c+=pt*(envc(r,(uGndC*.8+uSunC*.16*sh)*vec3(.55,.5,.44))*(.07+.80*f5)+uSunC*sh*pow(max(dot(n,hv),0.),420.)*5.); }
-float rim=pow(1.-max(dot(n,vd),0.),2.5); c+=a.rgb*uSkyC*rim*.35;
+float rim=pow(1.-max(dot(n,vd),0.),2.5); c+=a.rgb*uSkyC*rim*(.35+.75*fur+.25*clo)+a.rgb*uSunC*rim*sh*fur*.22;
 #endif
 c=mix(c,vec3(2.2,.5,.3),uFlash); gl_FragColor=vec4(fogged(c,mix(uCamZ-vW.z,distance(vW,cameraPosition),uFree),vY),a.a);
 #ifdef GHOST
@@ -267,7 +287,7 @@ c+=texture2D(b1,u).rgb*.38+texture2D(b2,u).rgb*.42; c=tone(c*uG*.86); float l=do
 /** Parts of props.bin as geometries; part.pivot is where the part attaches. */
 export async function props(url = 'props.bin') {
   const r = await fetch(url); if (!r.ok) throw new Error('props ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
-  for (const k in h) { const { o, v, i, p } = h[k]; let q = 4 + n + o; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(b, q, v * 3), 3)); q += v * 12; g.setAttribute('normal', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(b, q, v * 4), 4), 3, 0, true)); q += v * 4; g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(b, q, v * 4), 4, true)); q += v * 4; g.setIndex(new T.BufferAttribute(new Uint32Array(b, q, i), 1)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(v * 2), 2)); out[k] = { geo: g, pivot: V3(...p) }; }
+  for (const k in h) { const { o, v, i, p } = h[k]; let q = 4 + n + o; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(b, q, v * 3), 3)); q += v * 12; const nb = new T.InterleavedBuffer(new Int8Array(b, q, v * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('kind', new T.InterleavedBufferAttribute(nb, 1, 3)); q += v * 4; /* kind: 0 plain, 30 fur, 60 cloth */ g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(b, q, v * 4), 4, true)); q += v * 4; g.setIndex(new T.BufferAttribute(new Uint32Array(b, q, i), 1)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(v * 2), 2)); out[k] = { geo: g, pivot: V3(...p) }; }
   return out;
 }
 export { T };

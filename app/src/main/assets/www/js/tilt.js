@@ -5,7 +5,7 @@ export function makeTilt(LS) {
   const T = { mode: LS.get('ctl', 'tilt'), sens: clamp(LS.get('sens', 1), 0, 2) };
   /** degrees the right edge is lower than the left one, however far the screen leans back */
   const roll = () => { if (app) { const v = app.roll(); return v > 900 ? null : v; } return web; };
-  const seen = e => { if (e.gamma === null || e.beta === null) return; const a = Math.cos(e.beta * D) * Math.sin(e.gamma * D), v = Math.asin(clamp(a, -1, 1)) / D * (Math.abs(screen.orientation?.angle ?? 0) === 180 ? -1 : 1); web = web === null ? v : web + (v - web) * .45; if (!has) { has = true; T.changed?.(); } };
+  const seen = e => { if (e.gamma === null || e.beta === null) return; const r = (screen.orientation?.angle ?? window.orientation ?? 0) + 360, x = Math.cos(e.beta * D) * Math.sin(e.gamma * D), y = Math.sin(e.beta * D), a = [x, y, -x, -y][Math.round(r / 90) % 4], v = Math.asin(clamp(a, -1, 1)) / D; web = web === null ? v : web + (v - web) * .45; if (!has) { has = true; T.changed?.(); } };
   /** call from a tap: iPhones ask for permission */
   T.start = () => { if (on) return; on = true; if (app) { has = !!app.start(); T.changed?.(); return; } const E = window.DeviceOrientationEvent; if (!E) return; const go = () => on && addEventListener('deviceorientation', seen); if (E.requestPermission) E.requestPermission().then(r => r === 'granted' && go()).catch(() => { /* finger steering stays */ }); else go(); };
   T.stop = () => { if (!on) return; on = false; if (app) app.stop(); else { removeEventListener('deviceorientation', seen); web = null; } };

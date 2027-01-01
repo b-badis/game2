@@ -27,7 +27,7 @@ French, English and Arabic follow the phone's language.
 
 Three-lap races against seven rivals on nine closed circuits, from the switchbacks of Aïn Draham to the medina by night.
 
-- **Drive:** lean the phone like a steering wheel and hold the green pedal (right thumb). The left thumb attacks; the small button brakes, then reverses. Lean all the way in a bend to drift, straighten up for a turbo; the longer the drift, the stronger the turbo. Press the pedal at GO for a quick start, and in the air for a trick. The way the phone is held during the countdown counts as straight ahead.
+- **Drive:** hold the phone sideways, lean it like a steering wheel and hold the green pedal (right thumb). The left thumb attacks; the small button brakes, then reverses. Lean all the way in a bend to drift, straighten up for a turbo; the longer the drift, the stronger the turbo. Press the pedal at GO for a quick start, and in the air for a trick. The way the phone is held during the countdown counts as straight ahead.
 - **Finger steering** is still there (Controls, on the race screen or in the pause): the ride goes by itself, drag to steer, pull down to brake, swipe up in the air for a trick. It is also used when there is no motion sensor. Sensitivity is set in the pause. On a keyboard: arrows, space to attack, R to look behind.
 - **Rides:** skateboard, yellow taxi, moped, camel, Roman chariot, louage. They differ in speed, start, turning and weight. Lanterns unlock and upgrade them.
 - **Attacks:** harissa, watermelon, olive oil, jasmine, khamsa, and a sandstorm for those who are far behind.
@@ -56,9 +56,9 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 | `img/` | site pictures, taken in the game with `tools/shot.js` |
 | `js/gfx.js` | shaders: surfaces, water, sky, particles, post-processing |
 | `js/world.js`, `js/hero.js`, `js/audio.js` | geometry toolbox, fox, music and sounds |
-| `tex/`, `props.bin`, `life.bin`, `karts.bin` | generated textures and models |
+| `tex/`, `props.bin`, `life.bin`, `karts.bin`, `cast.bin` | generated textures and models |
 
 `tools/` regenerates the art (Python with `bpy`, numpy, scipy, Pillow): `textures.py`, `ashlar.py`, `cliff.py`, `plants.py`,
-`facades_tn.py`, `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `icons.js`, then `pack.py`. Tests need the local server above and
+`facades_tn.py`, `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `rivals.py` (the seven drivers, `cast.bin`), `icons.js`, then `pack.py`. Tests need the local server above and
 Playwright: `tools/soak.js` (autopilot runs), `tools/ui.js` (touch interface), `tools/acts.js` (each signature ride), `tools/sound.js` (music levels),
-`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/quality.js` (all picture qualities show the same scene), `tools/shot.js` and `tools/gp.js` (screenshots).
+`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/wide.js` (every screen held sideways), `tools/quality.js` (all picture qualities show the same scene), `tools/shot.js` and `tools/gp.js` (screenshots).

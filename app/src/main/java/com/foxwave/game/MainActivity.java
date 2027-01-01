@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
     private final class Tilt implements SensorEventListener {
         private static final float NONE = 999;
         private volatile float roll = NONE;
-        private boolean flipped; // held upside down (sensorPortrait)
+        private int turned = Surface.ROTATION_90; // how the picture is turned on the phone
         private int count;
         private boolean wanted;
         private final float[] g = new float[3];
@@ -173,13 +173,14 @@ public class MainActivity extends Activity {
         @Override
         @SuppressWarnings("deprecation")
         public void onSensorChanged(SensorEvent e) {
-            if (count++ % 25 == 0) flipped = getWindowManager().getDefaultDisplay().getRotation() == Surface.ROTATION_180;
+            if (count++ % 25 == 0) turned = getWindowManager().getDefaultDisplay().getRotation();
             float k = roll == NONE || e.sensor.getType() == Sensor.TYPE_GRAVITY ? 1 : .22f; // the raw accelerometer also feels shakes
             for (int i = 0; i < 3; i++) g[i] += (e.values[i] - g[i]) * k;
             double n = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
             if (n < 1) return;
-            double a = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -g[0] / n))));
-            roll = (float) (flipped ? -a : a);
+            // gravity along the picture's left-to-right axis, which is a different sensor axis in each rotation
+            double x = turned == Surface.ROTATION_90 ? -g[1] : turned == Surface.ROTATION_270 ? g[1] : turned == Surface.ROTATION_180 ? -g[0] : g[0];
+            roll = (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -x / n))));
         }
 
         @Override
