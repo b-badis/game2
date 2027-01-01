@@ -23,7 +23,15 @@ if all(os.path.exists(f'{TN}/tn{k}.png') for k in range(4)):
 if os.path.exists(f'{TN}/murals.png'):  # paint sunk into weathered plaster
     m = np.asarray(Image.open(f'{TN}/murals.png').convert('RGB').resize((2048, 2048))) / 255.; q = np.asarray(Image.open(f'{W}/tex/stone.webp').convert('L').resize((1024, 1024))) / 255.; q = np.tile(q / q.mean(), (2, 2)); rg = np.random.default_rng(5); b = sum(gaussian_filter(rg.normal(size=(1024, 1024)), k, mode='wrap') * k for k in (3, 12, 40)); b = np.tile((b - b.mean()) / b.std(), (2, 2)); yy = (np.arange(2048) % 512 / 512)[:, None]
     wear = np.clip((b + .9 * yy ** 3 - 1.75) * 2.2, 0, .85)[..., None]; m = m * .92 * (1 - wear) + np.array([.80, .77, .71]) * wear; m *= (np.clip(.45 + .55 * q + .035 * b, .6, 1.15) * (1 - .22 * yy ** 6))[..., None]; Image.fromarray((np.clip(m, 0, 1) * 255).astype('u1')).save(f'{W}/tex/murals.webp', quality=86, method=6); print('murals')
-for n in ('ain', 'sidi', 'eljem', 'djerba', 'sahara'):
+if all(os.path.exists(f'{TN}/tn{k}.png') for k in range(4, 8)):
+    F = Image.new('RGB', (2048, 2048)); [F.paste(Image.open(f'{TN}/tn{k + 4}.png').convert('RGB').resize((1024, 1024), Image.LANCZOS), (k % 2 * 1024, k // 2 * 1024)) for k in range(4)]; F.save(f'{W}/tex/facades_md.webp', quality=86, method=6); print('facades_md')
+if os.path.exists(f'{TN}/heritage.png'):  # top row becomes real tesserae, bottom row weathered stone
+    h = np.asarray(Image.open(f'{TN}/heritage.png').convert('RGB')) / 255.; out = np.zeros_like(h); rg = np.random.default_rng(4); q = np.asarray(Image.open(f'{W}/tex/lime.webp').convert('L').resize((1024, 1024))) / 255.; q = (q / q.mean())[..., None]; c = 8; yy, xx = np.mgrid[0:1024, 0:1024]; jx, jy = rg.normal(size=(2, 128, 128)) * .9
+    X = (xx + jx[yy // c, xx // c]) % c; Y = (yy + jy[yy // c, xx // c]) % c; gr = np.clip((np.minimum(np.minimum(X, c - X), np.minimum(Y, c - Y)) - .3) / .9, 0, 1)[..., None]; tone = (1 + .11 * rg.normal(size=(128, 128)))[yy // c, xx // c][..., None]
+    for i in range(2): t = h[:1024, i * 1024:i * 1024 + 1024]; t = t[c // 2::c, c // 2::c][yy // c, xx // c]; out[:1024, i * 1024:i * 1024 + 1024] = (t * tone * gr + np.array([.50, .45, .37]) * (1 - gr)) * (.55 + .4 * q)
+    for i in range(2): out[1024:, i * 1024:i * 1024 + 1024] = h[1024:, i * 1024:i * 1024 + 1024] * (.25 + .7 * q)
+    im = Image.fromarray((np.clip(out, 0, 1) * 255).astype('u1')); [im.crop((i % 2 * 1024, i // 2 * 1024, i % 2 * 1024 + 1024, i // 2 * 1024 + 1024)).resize((z, z), Image.LANCZOS).save(f'{W}/tex/{k}.webp', quality=86, method=6) for i, (k, z) in enumerate((('mosaic', 1024), ('panel', 1024), ('sebka', 512), ('marble', 512)))]; print('heritage')
+for n in ('ain', 'tunis', 'carthage', 'sidi', 'eljem', 'djerba', 'sahara'):
     if os.path.exists(f'{BD}/bd_{n}.png'): im = Image.open(f'{BD}/bd_{n}.png'); bleed(im).save(f'{W}/tex/bd_{n}.webp', quality=86, method=6); print(n, im.getchannel('A').getbbox())
 n = 1024; r = np.random.default_rng(12)
 def fbm(b, lo=1): k = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]) * n; k[0, 0] = 1e9; a = np.real(np.fft.ifft2(np.fft.fft2(r.normal(size=(n, n))) * (k >= lo) / k ** b)); return (a - a.mean()) / a.std()

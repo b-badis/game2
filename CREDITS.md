@@ -1,4 +1,4 @@
 - three.js – MIT, see `app/src/main/assets/www/lib/LICENSE-three.txt`
 - Fredoka font – SIL Open Font License 1.1
 - Photo textures (grass, rock, sand, stone, bark and others) – CC0, from the `aframe-enviropacks` npm package, which credits HDRI Haven, Texture Haven and CC0 Textures
-- Fox, buildings, plants, murals, music and sounds were made for this game. The Djerba murals are original drawings inspired by the Djerbahood open-air museum; they do not reproduce its artists' works. Monuments are free interpretations.
+- Fox, buildings, plants, murals, mosaics, music and sounds were made for this game. The Djerba murals are original drawings inspired by the Djerbahood open-air museum; they do not reproduce its artists' works. Monuments are free interpretations.

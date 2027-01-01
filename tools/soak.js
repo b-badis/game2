@@ -1,4 +1,4 @@
-// Plays several runs at high speed with the built-in autopilot and checks the simulation. usage: node soak.js [first region 0-5] [runs] [god]    (server on :8123)
+// Plays several runs at high speed with the built-in autopilot and checks the simulation. usage: node soak.js [first region 0-7] [runs] [god]    (server on :8123)
 const { chromium } = require('playwright'); (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 120, height: 240 } }); let bad = 0; p.on('pageerror', e => { bad++; console.log('PAGEERROR', e.message); }); p.on('console', m => m.type() === 'error' && (bad++, console.log(m.text().slice(0, 400))));
   await p.goto('http://localhost:8123/?q=0&bot&w=' + (process.argv[2] || 0) + (process.argv[4] ? '&god' : '')); await p.waitForFunction(() => window.__g?.ready, null, { timeout: 100000 });

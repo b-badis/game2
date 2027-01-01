@@ -187,6 +187,44 @@ nk = [(0, .28, 1.08), (0, .46, 1.10), (0, .58, 1.26), (0, .52, 1.46), (0, .42, 1
 take('flamingo', [b_, tube(nk, .038, pk, 8), lathe((0, .60, 1.79), [(.001, -.05), (.05, -.02), (.05, .03), (.001, .07)], pk, 10), tube([(0, .64, 1.82), (0, .74, 1.78), (0, .77, 1.70)], .022, bk, 6), tube([(.06, 0, .9), (.06, .03, .5), (.06, -.02, -.1)], .014, pd, 5), tube([(-.06, 0, .9), (-.06, -.05, .5), (-.06, .02, -.1)], .014, pd, 5)] + [lathe((s_ * .13, -.10, 1.02), [(.001, -.02), (.11, 0), (.001, .02)], pd, 10) for s_ in (-1, 1)], dist=.5)
 def sadc(p, n, c): w = math.sin(p.z * 46); return c if c[0] < .2 or c[1] > .2 else ((.62, .40, .10) if w > .72 else (.06, .09, .24) if w < -.72 else c)
 take('saddle', sa, sadc)
+# ---- monuments: fluted columns of the Antonine baths, painted souk columns
+def leafring(n, r0, z0, h, out, m, w=.24, off=0):
+    o_ = []
+    for i in range(n):
+        a = 6.2832 * (i + off) / n; pr = [(0, 0, w), (.03, h * .45, w), (out * .35, h * .8, w * .85), (out, h * .97, w * .55), (out * 1.25, h * .84, w * .2)]; v = []
+        for d, z, ww in pr: v += [(r0 + d, -ww / 2, z0 + z), (r0 + d + .05, 0, z0 + z), (r0 + d, ww / 2, z0 + z)]
+        f = [(j * 3 + k, j * 3 + k + 1, j * 3 + k + 4, j * 3 + k + 3) for j in range(4) for k in (0, 1)]; q = obj('lf', v, f, m, True); q.rotation_euler = (0, 0, a); o_.append(q)
+    return o_
+def flute(r0, r1, z0, z1, m, top=0, n=16, seed=1):
+    k = n * 2; v, f = [], []; R_ = random.Random(seed)
+    for j, t in enumerate((0, .5, 1)):
+        for i in range(k): a = 6.2832 * i / k; rr = (r0 + (r1 - r0) * t) * (1 if i % 2 else .93); v.append((rr * math.cos(a), rr * math.sin(a), z0 + (z1 - z0) * t + (top * (math.sin(a * 2 + 1) * .5 + R_.random() * .4) if t == 1 else 0)))
+    for j in range(2): f += [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for i in range(k)]
+    v.append((0, 0, z1 + top * .2)); f += [(2 * k + i, 2 * k + (i + 1) % k, 3 * k) for i in range(k)]; return obj('fl', v, f, m)
+gc, mc_ = mat('gc', (.36, .345, .33), .7), mat('mc', (.62, .58, .51), .75)
+base = lambda: [box((0, 0, .15), (2.0, 2.0, .3), mc_, .03), lathe((0, 0, .3), [(.96, 0), (1.0, .10), (.93, .2), (.82, .26), (.80, .36), (.88, .42), (.86, .52), (.74, .58)], mc_, 24)]
+def capi(z, r0=.66): return [lathe((0, 0, z), [(r0 + .04, -.06), (r0 + .08, 0), (r0, .05), (r0 - .02, .5), (r0 + .10, 1.0), (r0 + .22, 1.25)], mc_, 20)] + leafring(8, r0, z + .04, .58, .22, mc_, .42) + leafring(8, r0, z + .10, .98, .30, mc_, .40, .5) + [tube([(math.cos(a) * (r0 + .05), math.sin(a) * (r0 + .05), z + .8), (math.cos(a) * (r0 + .34), math.sin(a) * (r0 + .34), z + 1.2), (math.cos(a) * (r0 + .42), math.sin(a) * (r0 + .42), z + 1.06), (math.cos(a) * (r0 + .30), math.sin(a) * (r0 + .30), z + 1.05)], .06, mc_, 5) for a in (.785, 2.356, 3.927, 5.498)] + [box((0, 0, z + 1.34), (1.9, 1.9, .20), mc_, .03)]
+take('column', base() + [flute(.72, .64, .88, 9.6, gc)] + capi(9.6), dist=1.2); take('columnB', base() + [flute(.72, .69, .88, 3.4, gc, .7)], dist=1.2); take('capital', capi(0), dist=1)
+take('columnM', base() + [flute(.72, .67, .88, 6.2, gc, .6, seed=5)], dist=1.2)
+sk = [lathe((0, 0, 0), [(.20, 0), (.20, .18), (.15, .24), (.145, .3)], mat('sw', (.70, .66, .58), .6), 14), lathe((0, 0, .3), [(.145, .1 * i) for i in range(30)], mat('sr', (.45, .02, .02), .5), 18), lathe((0, 0, 3.2), [(.145, 0), (.18, .03), (.16, .08), (.24, .28), (.30, .36), (.30, .48), (.001, .48)], mat('sw2', (.70, .66, .58), .6), 14)]
+take('columnS', sk, lambda p, n, c: ((.45, .02, .02) if math.sin(math.atan2(p.y, p.x) + p.z * 5.2) > 0 else (.02, .20, .09)) if c[1] < .1 else c, dist=.6)
+# ---- bird cage of Sidi Bou Said and the other treasures
+cw, cb_ = mat('cw', (.74, .76, .76), .4), mat('cb', (.02, .16, .50), .4); cg = [lathe((0, 0, 0), [(.36, 0), (.38, .03), (.36, .09), (.001, .09)], cb_, 20), lathe((0, 0, 1.02), [(.03, 0), (.05, .05), (.001, .12)], cb_, 8)] + [tube([(.35 * math.cos(6.2832 * i / 20), .35 * math.sin(6.2832 * i / 20), .08 + .50 * t) for t in (0, 1)] + [(.35 * math.cos(u) * math.cos(6.2832 * i / 20), .35 * math.cos(u) * math.sin(6.2832 * i / 20), .58 + .46 * math.sin(u)) for u in (.4, .8, 1.2, 1.5)], .009, cw, 4) for i in range(20)] + [tube([(.355 * math.cos(6.2832 * i / 20), .355 * math.sin(6.2832 * i / 20), z) for i in range(21)], .014, cb_, 4) for z in (.32, .58)] + [lathe((0, .0, .09), [(.07, 0), (.07, .14), (.001, .2)], cb_, 8)]
+take('cage', cg, ao=False)
+ac = lathe((0, 0, 0), [(.001, 0), (.10, .05), (.26, .25), (.30, .5), (.29, .66)], mat('ac', (.34, .15, .04), .3), 18); take('acorn', [ac, lathe((0, 0, .6), [(.31, 0), (.36, .05), (.35, .18), (.24, .33), (.06, .38), (.05, .52), (.001, .53)], mat('ah', (.26, .18, .09), .9), 18)], lambda p, n, c: tuple(x * (.7 + .5 * abs(math.sin(p.z * 42) * math.sin(math.atan2(p.y, p.x) * 12))) for x in c) if p.z > .62 else c, ao=False)
+take('amphora', [lathe((0, 0, 0), [(.001, 0), (.05, .02), (.06, .12), (.17, .35), (.25, .62), (.24, .82), (.12, 1.0), (.08, 1.06), (.08, 1.22), (.13, 1.26), (.12, 1.30), (.07, 1.28)], po, 20)] + [tube([(e * .08, 0, 1.2), (e * .22, 0, 1.18), (e * .25, 0, 1.02), (e * .20, 0, .86)], .03, po, 6) for e in (-1, 1)], lambda p, n, c: (.05, .03, .02) if abs(p.z - .72) < .035 or abs(p.z - .56) < .015 else c)
+co = lathe((0, 0, .45), [(.001, -.05), (.36, -.05), (.38, -.06), (.44, -.05), (.45, 0), (.44, .05), (.38, .06), (.36, .05), (.001, .05)], gd, 32); co.rotation_euler = (1.5708, 0, 0); cs = [box((.26 * math.cos(a), -.06, .45 + .26 * math.sin(a)), (.10, .04, .03), gd, 0, (0, -a, 0)) for a in [i * 6.2832 / 12 for i in range(12)]]; cs += [box((x, yy, .36 + .14 * k_), (.05, .05, .11), mat('gk', (.38, .2, .04), .4)) for x in (-.15, -.05, .05, .15) for k_ in (0, 1) for yy in (-.05, .05)]; take('coin', [co] + cs, ao=False)
+take('ewer', jar(0, 0, .95, mat('te', (.02, .24, .24), .15)), lambda p, n, c: (.62, .56, .44) if abs(p.z - .45) < .05 or abs(p.z - .62) < .015 else c)
+sr_ = []; rr_ = random.Random(3)
+for i in range(26):
+    o = lathe((rr_.uniform(-.2, .2), rr_.uniform(-.2, .2), .38 + rr_.uniform(-.18, .2)), [(.001, -.02), (.2, -.022), (.27, 0), (.2, .022), (.001, .02)], mat('srz', (.56, .36, .22), .7), 9); o.rotation_euler = (rr_.uniform(0, 3), rr_.uniform(0, 3), 0); o.scale = (1.15, .8, 1); sr_.append(o)
+take('sandrose', sr_)
+dt = [tube([(0, 0, 1.15), (.02, 0, .95), (0, 0, .8)], .03, mat('ds', (.55, .35, .05), .6), 6)]
+for i in range(44):
+    a, z = i * 2.4, .82 - .016 * i; q = .10 + .22 * math.sin(min(1, i / 44) * 2.6 + .2); o = lathe((q * math.cos(a), q * math.sin(a), z), [(.001, -.085), (.04, -.06), (.05, 0), (.04, .055), (.001, .075)], mat('dd', (.36 + .1 * rr_.random(), .15, .03), .25), 7); dt.append(o)
+take('dates', dt, ao=False)
+# stripped cork bark, stacked
+take('corks', [(lambda o: (setattr(o, 'rotation_euler', (1.5708, 0, .1 * math.sin(i * 5))), o)[1])(lathe((-.8 + .4 * (i % 5) + .2 * (i // 5 % 2), .6, .16 + .27 * (i // 5)), [(.19, 0), (.20, .6), (.19, 1.2), (.14, 1.2), (.14, 0), (.19, 0)], mat('ck', (.26, .17, .10), .95), 9)) for i in range(14)], lambda p, n, c: tuple(x * (1 + .5 * noise.noise(p * 7)) for x in c))
 # street lantern
 sl = [lathe((0, 0, 0), [(.13, 0), (.13, .08), (.06, .16), (.045, .3), (.035, 2.3), (.05, 2.35)], ir, 10), box((0, 0, 2.66), (.20, .20, .34), gl), box((0, 0, 2.47), (.30, .30, .05), ir), lathe((0, 0, 2.86), [(.24, 0), (.20, .05), (.05, .18), (.03, .26), (.001, .28)], ir, 8)] + [box((a * .125, b * .125, 2.66), (.025, .025, .36), ir) for a in (-1, 1) for b in (-1, 1)]; take('lamp', sl, ao=False)
 fx = ['torso', 'head', 'goggles', 'armL', 'armR', 'legL', 'legR', 'pack']; bake([fx] + [[k] for k in P if k not in fx])

@@ -1,4 +1,4 @@
-"""Hazy panoramic backdrops with alpha. usage: backdrops.py <out> <plants dir> ain|sidi|eljem|djerba|sahara"""
+"""Hazy panoramic backdrops with alpha. usage: backdrops.py <out> <plants dir> ain|tunis|carthage|sidi|eljem|djerba|sahara"""
 from blib import *
 OUT, PL = sys.argv[1], sys.argv[2]
 def mist(m, col, near, far, top=None):
@@ -46,6 +46,40 @@ elif which == 'eljem':  # the olive plain of the Sahel, far hills and the sea ha
     for cx, cy, n in ((-420, 1100, 70), (560, 1350, 60)):
         for i in range(n): x, y = cx + r.gauss(0, 110), cy + r.gauss(0, 40); h = r.uniform(5, 10); box((x, y, hf(x, y) + h / 2), (r.uniform(10, 18), 12, h), wl)
         box((cx, cy, hf(cx, cy) + 18), (7, 7, 36), wl)
+    cam((0, 0, 30), (90, 0, 0), lens=18)
+elif which == 'tunis':  # white terraces to the horizon, minarets, the two horns of Boukornine
+    F = (.62, .72, .80); s = reset(40, (.72, .86, 1), .75, 2.5, (50, 0, 42)); wl = mist(mat('wl', (.82, .79, .72), .9, var=.10), F, 200, 2600); bl = mist(mat('bl', (.03, .15, .30), .5), F, 200, 2600); oc = mist(mat('oc', (.58, .42, .24), .9), F, 200, 2800); gn = mist(mat('gn', (.05, .26, .16), .4), F, 200, 2800); far = mist(mat('far', (.13, .17, .19), .95), F, 800, 5600); gd = mist(mat('gd', (.5, .46, .40), .9), F, 200, 2600)
+    terrain(lambda x, y: -1, -4000, 4000, 100, 4600, (4, 4), gd)
+    def mt(x, y): q = (x - 300) / 1.0; return max(-5, 560 * math.exp(-(q / 400) ** 2) + 510 * math.exp(-((q - 780) / 370) ** 2) + 200 * math.exp(-((q - 350) / 1700) ** 2) + 120 * fb(x, y, 500) * math.exp(-((q - 350) / 1500) ** 2) - 24) * math.exp(-((y - 5200) / 700) ** 2) - 2
+    terrain(mt, -3000, 3600, 4200, 6000, (420, 50), far)
+    def hz(x, y): return 30 * math.exp(-((x + 260) / 300) ** 2 - ((y - 900) / 330) ** 2)
+    for i in range(5200):
+        y = 150 + 1700 * r.random() ** 1.4; x = r.uniform(-1, 1) * (160 + y * 1.15); w, d, h = r.uniform(9, 22), r.uniform(9, 18), r.uniform(5, 11); z = hz(x, y); box((x, y, z + h / 2 - 3), (w, d, h + 6), wl); q = r.random()
+        if q < .25: box((x + r.uniform(-3, 3), y, z + h + 1.2), (w * .35, d * .4, 2.6), wl)
+        elif q < .31: lathe((x, y, z + h), [(4 * math.cos(a * math.pi / 14), 4 * math.sin(a * math.pi / 14)) for a in range(8)], wl if r.random() < .7 else gn, 14)
+        if y < 600: [box((x + w * b_, y - d / 2 - .05, z + h * .6), (1.1, .2, 1.7), bl) for b_ in (-.3, 0, .3) if r.random() < .6]
+    def min_(x, y, h, w=7, m=wl): z = hz(x, y); box((x, y, z + h / 2), (w, w, h), m); box((x, y, z + h + .6), (w * 1.15, w * 1.15, 1.4), wl); box((x, y, z + h + 5), (w * .5, w * .5, 9), m); lathe((x, y, z + h + 9.5), [(w * .36, 0), (.05, 5)], gn, 4); [box((x + e * w * .22, y - w / 2 - .1, z + h * .84), (w * .16, .2, h * .1), bl) for e in (-1, 0, 1)]
+    min_(-150, 520, 46, 10, oc); min_(210, 700, 38, 8, oc); min_(70, 950, 40); min_(-420, 820, 42); min_(480, 560, 30, 6)
+    for x, y in ((-300, 620), (330, 900)): z = hz(x, y); lathe((x, y, z), [(3.4, 0), (3.4, 32), (4.6, 33), (4.6, 35), (2.6, 35), (2.6, 42), (.05, 50)], wl, 8)
+    cam((0, 0, 32), (90, 0, 0), lens=18)
+elif which == 'carthage':  # gulf of Tunis, Boukornine, Byrsa hill with its white cathedral
+    F = (.60, .74, .85); s = reset(40, (.7, .85, 1), .75, 2.6, (48, 0, 40)); wl = mist(mat('wl', (.84, .82, .77), .9), F, 300, 4600); ro = mist(mat('ro', (.45, .16, .08), .9), F, 300, 4600); bl = mist(mat('bl', (.03, .12, .25), .5), F, 300, 4600); g = mist(mat('g', (.17, .19, .075), .95, tex='grass', scale=60, tint=(1.0, .95, .7)), F, 250, 4300); far = mist(mat('far', (.13, .17, .19), .95), F, 800, 5600); sea = mist(mat('sea', (.014, .14, .24), .25), F, 500, 4600); me, tm = tree((.04, .07, .028), 1); mist(tm, F, 300, 4800); me2, tm2 = tree((.022, .045, .022), 0); mist(tm2, F, 300, 4800)
+    obj('sea', [(-6000, 100, 0), (6000, 100, 0), (6000, 9000, 0), (-6000, 9000, 0)], [(0, 1, 2, 3)], sea)
+    def mt(x, y): q = x - 950; return max(-5, 640 * math.exp(-(q / 420) ** 2) + 590 * math.exp(-((q - 820) / 380) ** 2) + 210 * math.exp(-((q - 350) / 1500) ** 2) + 120 * fb(x, y, 500) * math.exp(-((q - 350) / 1500) ** 2) - 24) * math.exp(-((y - 5200) / 700) ** 2) - 2
+    terrain(mt, -2600, 4200, 4200, 6000, (420, 50), far)
+    def hl(x, y): return 74 * math.exp(-((x + 420) / 330) ** 2 - ((y - 900) / 260) ** 2) * (1 + .12 * fb(x, y, 130)) + 14 * math.exp(-((x + 700) / 700) ** 4 - ((y - 900) / 420) ** 4) + 2 * fb(x, y, 40) - 7
+    terrain(hl, -1900, 300, 400, 1700, (260, 180), g)
+    for i in range(1700):
+        x, y = r.gauss(-560, 380), r.gauss(880, 210); z = hl(x, y)
+        if z > 3 and math.hypot(x + 420, y - 880) > 60: h = r.uniform(6, 13); inst(me if r.random() < .6 else me2, Matrix.Translation((x, y, z - 1)) @ Matrix.Scale(h, 4))
+    for i in range(230):
+        x, y = r.gauss(-520, 300), r.gauss(800, 130); z = hl(x, y)
+        if z < 5 or math.hypot(x + 420, y - 880) < 60: continue
+        w, h = r.uniform(11, 22), r.uniform(6, 10); box((x, y, z + h / 2 - 2), (w, 13, h + 4), wl); [box((x + w * q, y - 6.6, z + h * .55), (1.5, .2, 2.2), bl) for q in (-.3, 0, .3)]
+        if r.random() < .4: box((x, y, z + h + .4), (w + 1, 14, .8), ro)
+    x, y = -420, 880; z = hl(x, y) - 2  # Saint Louis cathedral
+    box((x, y + 14, z + 12), (34, 44, 26), wl); [(box((x + e * 15, y - 8, z + 18), (11, 11, 38), wl), box((x + e * 15, y - 8, z + 38), (12.5, 12.5, 1.5), wl), [box((x + e * 15 + a * 4, y - 8 + b * 4, z + 40.5), (2.4, 2.4, 4), wl) for a in (-1, 1) for b in (-1, 1)], [box((x + e * 15 + a, y - 13.6, z + 29), (1.8, .3, 7), bl) for a in (-2, 2)]) for e in (-1, 1)]; lathe((x, y + 24, z + 25), [(9, 0), (9, 7)] + [(9 * math.cos(a * math.pi / 16), 7 + 10 * math.sin(a * math.pi / 16)) for a in range(9)], wl, 20); lathe((x, y - 7.6, z + 24), [(.1, 0), (4, 0), (4.6, .01)], bl, 20).rotation_euler = (math.pi / 2, 0, 0)
+    for i in range(14): x, y = r.uniform(0, 1700), r.uniform(700, 2600); obj('sail', [(x, y, 1), (x + 9, y, 1), (x + 1, y, 19)], [(0, 1, 2)], wl); box((x + 3, y, 1), (14, 3, 2), bl)
     cam((0, 0, 30), (90, 0, 0), lens=18)
 elif which == 'sidi':
     F = (.60, .73, .84); s = reset(40, (.7, .85, 1), .75, 2.6, (48, 0, 40)); wl = mist(mat('wl', (.84, .82, .77), .9), F, 300, 5200); bl = mist(mat('bl', (.03, .15, .46), .5), F, 300, 5200); g = mist(mat('g', (.17, .19, .075), .95, tex='grass', scale=60, tint=(1.0, .95, .7)), F, 250, 4300); far = mist(mat('far', (.13, .17, .19), .95), F, 800, 5600); sea = mist(mat('sea', (.018, .15, .24), .25), F, 500, 4600); me, tm = tree((.05, .085, .03), 1); mist(tm, F, 300, 5200); me2, tm2 = tree((.035, .065, .028), 0); mist(tm2, F, 300, 5200)
