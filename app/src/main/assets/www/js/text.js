@@ -1,4 +1,5 @@
 // All wording, in French, English and Arabic. Lists follow the order of the eight stops.
+import { GT } from './gptext.js';
 const T = {
   fr: { play: 'Jouer',
     act: ['Les rapides', 'Les toits de la médina', 'La trirème punique', 'Les rampes du village', 'La course de chars', 'Les murs à peindre', 'La tempête de sable', 'Les cascades de Chebika'],
@@ -52,5 +53,5 @@ const T = {
     m: { lan: 'اجمع {n} فانوسًا', dist: 'اقطع {n} م في جولة واحدة', jump: 'اقفز فوق {n} حاجزًا', duck: 'مرّ تحت {n} حاجزًا', ring: 'اعبر {n} حلقة', gem: 'اعثر على {n} كنوز', mult: 'ابلغ المضاعف ×{n}', clean: 'اقطع {n} م دون اصطدام', site: 'زر {n} مواقع', close: 'مرّ قرب {n} حاجزًا', act: 'انجح في {n} من تحدّيات المواقع' },
     pasH: 'اعبر الموقع حتى البوابة لتنال ختمه. في كل موقع ثلاثة كنوز مخفية.', outH: 'ألبس ثعلبك بالفوانيس التي تجمعها.', o: ['كلاسيكي', 'ياسمين', 'سيدي بو', 'أرجوان بوني', 'رحّال', 'ذهب قرطاج'], use: 'اختر', used: 'مختارة', need: '8 أختام' } };
 const q = new URLSearchParams(location.search).get('lang') || navigator.language || 'en';
-export const lang = ['fr', 'ar'].find(l => q.startsWith(l)) || 'en', t = T[lang], AR = T.ar.w, FR = T.fr.w, say = (s, n) => s.replace('{n}', n);
+export const lang = ['fr', 'ar'].find(l => q.startsWith(l)) || 'en', t = { ...T[lang], ...GT[lang] }, AR = T.ar.w, FR = T.fr.w, say = (s, n) => s.replace('{n}', n);
 document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]; for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', t[e.dataset.l]);

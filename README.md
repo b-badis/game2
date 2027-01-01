@@ -23,6 +23,15 @@ Each one won gives back a bead of Grandma's necklace, with a letter.
 
 French, English and Arabic follow the phone's language.
 
+## Grand Prix
+
+Three-lap races against seven rivals on nine closed circuits, from the switchbacks of Aïn Draham to the medina by night.
+
+- **Drive:** the ride accelerates by itself. Drag to steer, keep your finger in a bend to drift, let go for a turbo; the longer the drift, the stronger the turbo. Pull down to brake, then reverse. In the air, swipe up for a trick. On a keyboard: arrows, space to attack, R to look behind.
+- **Rides:** skateboard, yellow taxi, moped, camel, Roman chariot, louage. They differ in speed, start, turning and weight. Lanterns unlock and upgrade them.
+- **Attacks:** harissa, watermelon, olive oil, jasmine, khamsa, and a sandstorm for those who are far behind.
+- **Cups:** North, Coast and Desert, at three speeds. Single races keep the best lap of each circuit.
+
 ## Build
 
 `ANDROID_HOME=<sdk> ./gradlew assembleRelease` with JDK 17+. Release signing reads `keystore.properties`
@@ -40,13 +49,15 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 | `js/game.js` | rider physics, obstacles, camera |
 | `js/ui.js`, `js/meta.js`, `js/text.js` | screens and map; missions, treasures, outfits and saving; wording |
 | `js/acts.js` | the signature rides and the side routes |
+| `js/circuits.js`, `js/circuit3d.js` | shapes of the circuits; bending the scenery along them |
+| `js/gp.js`, `js/gpui.js`, `js/gptext.js` | racing, rivals and attacks; race screens, cups and garage; wording |
 | `js/life.js`, `js/mood.js`, `js/ghost.js` | passers-by; time of day and seasons; ghost races |
 | `img/` | site pictures, taken in the game with `tools/shot.js` |
 | `js/gfx.js` | shaders: surfaces, water, sky, particles, post-processing |
 | `js/world.js`, `js/hero.js`, `js/audio.js` | geometry toolbox, fox, music and sounds |
-| `tex/`, `props.bin`, `life.bin` | generated textures and models |
+| `tex/`, `props.bin`, `life.bin`, `karts.bin` | generated textures and models |
 
 `tools/` regenerates the art (Python with `bpy`, numpy, scipy, Pillow): `textures.py`, `ashlar.py`, `cliff.py`, `plants.py`,
-`facades_tn.py`, `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, then `pack.py`. Tests need the local server above and
+`facades_tn.py`, `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `icons.js`, then `pack.py`. Tests need the local server above and
 Playwright: `tools/soak.js` (autopilot runs), `tools/ui.js` (touch interface), `tools/acts.js` (each signature ride), `tools/sound.js` (music levels),
-`tools/shot.js` (screenshots).
+`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens), `tools/shot.js` and `tools/gp.js` (screenshots).

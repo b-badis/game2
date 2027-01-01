@@ -7,7 +7,7 @@ const DEF = { lan: [60, 60, 40], jump: [8, 6, 40], dist: [900, 600, 50, 1], duck
 export const target = m => Math.min(cap[m.k] || 1e9, DEF[m.k][0] + DEF[m.k][1] * m.lv), reward = m => DEF[m.k][2] + 15 * m.lv, label = m => say(t.m[m.k], target(m));
 export const OUTFITS = [ // hat, scarf, scarf shade, board; price (-1: full passport)
   { hat: null, s: [196, 40, 30], d: [168, 28, 24], p: 0 }, { hat: [238, 234, 222], s: [60, 132, 84], d: [42, 104, 64], b: [70, 150, 96], p: 150 }, { hat: [30, 92, 190], s: [236, 236, 232], d: [44, 112, 205], b: [34, 100, 200], p: 300 }, { hat: [112, 30, 120], s: [126, 40, 132], d: [214, 168, 70], b: [120, 36, 128], p: 500 }, { hat: [32, 44, 92], s: [34, 50, 108], d: [24, 36, 80], b: [200, 130, 60], p: 800 }, { hat: [222, 168, 62], s: [226, 176, 70], d: [190, 132, 40], b: [222, 168, 62], p: -1 }];
-const fresh = { bank: 0, xp: 0, gems: Array(N).fill(0), st: Array(N).fill(0), own: [0], fit: 0, mi: 3, ms: [{ k: 'lan', lv: 0, p: 0 }, { k: 'jump', lv: 0, p: 0 }, { k: 'dist', lv: 0, p: 0 }], lv: {}, d: null, nk: Array(N).fill(0), mur: 0, end: 0 };
+const fresh = { bank: 0, xp: 0, gems: Array(N).fill(0), st: Array(N).fill(0), own: [0], fit: 0, mi: 3, ms: [{ k: 'lan', lv: 0, p: 0 }, { k: 'jump', lv: 0, p: 0 }, { k: 'dist', lv: 0, p: 0 }], lv: {}, d: null, nk: Array(N).fill(0), mur: 0, end: 0, gp: { ride: 1, own: [0, 1], up: {}, cls: 0, cups: {}, best: {} } };
 export const D = { ...fresh, ...LS.get('meta', {}) }; const save = () => LS.set('meta', D);
 /** today's challenge; the same one all day */
 export function today() { const n = day(); if (D.d?.n !== n) { D.d = { n, k: K[n * 7 % K.length], lv: 1 + n % 2, p: 0, ok: 0 }; save(); } return D.d; }
