@@ -41,10 +41,10 @@ export function tex(name, srgb = true, rep = true, aniso = 8) {
 
 /** Surface material. o: map, nmap, map2 (terrain blend by colour.a), alpha, prop (gloss in colour.a), box (box-projected map), glow, uv scale, wind */
 export function surf(o = {}) {
-  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost', 'road', 'macro', 'dirt', 'fine']) if (o[k]) d[k.toUpperCase()] = k === 'macro' ? o[k].toFixed(2) : k === 'fine' ? (o.fineS || 9).toFixed(1) : 1;
+  const d = {}; for (const k of ['map', 'nmap', 'map2', 'alpha', 'prop', 'box', 'lamps', 'cloth', 'ghost', 'road', 'macro', 'dirt', 'fine', 'skin', 'fur', 'crowd', 'tail']) if (o[k]) d[k.toUpperCase()] = k === 'macro' ? o[k].toFixed(2) : k === 'fine' ? (o.fineS || 9).toFixed(1) : 1; /* which way the hair lies; the tail bends, so its pattern is fixed to its shape at rest */ d.HAIR = o.tail ? 'vec3(0.,1.,0.)' : 'vec3(0.,-.55,.835)'; d.SAG = o.tail ? 'vec3(0.)' : 'vec3(0.,-.38,.30)'; d.REST = o.tail ? 'rest' : 'position';
   return new T.ShaderMaterial({
-    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost || o.road), depthWrite: !o.road, polygonOffset: !!o.road, polygonOffsetFactor: -1, polygonOffsetUnits: -1, alphaToCoverage: !!o.alpha,
-    uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || o.fine || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uRoad: { value: new T.Vector4(0, 0, 0, 0) }, uDust: { value: C(.5, .4, .25) }, uFlash: { value: 0 } },
+    defines: d, side: o.double ? T.DoubleSide : T.FrontSide, transparent: !!(o.blend || o.ghost || o.road), depthWrite: !o.road, polygonOffset: !!o.road, polygonOffsetFactor: -1, polygonOffsetUnits: -1, alphaToCoverage: !!(o.alpha || o.fur),
+    uniforms: { ...U, map: { value: o.map || null }, nmap: { value: o.nmap || null }, map2: { value: o.map2 || o.fine || null }, uS: { value: o.scale || 1 }, uN: { value: o.bump ?? 1 }, uGloss: { value: o.gloss ?? .25 }, uTint: { value: o.tint || C(1, 1, 1) }, uRoad: { value: new T.Vector4(0, 0, 0, 0) }, uDust: { value: C(.5, .4, .25) }, uFlash: { value: 0 }, ...(o.crowd ? { uJoy: { value: 1 } } : {}), ...(o.skin || o.fur ? { uB: { value: new Float32Array(384) }, uFur: { value: new T.Vector2(.04, 6) } } : {}) },
     vertexShader: `${BEND}
 attribute vec4 acol; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY; uniform float uTime,uS;
 #ifdef BOX
@@ -53,9 +53,36 @@ varying vec3 vL,vLN,vA,vB;
 #ifdef PROP
 attribute float kind; varying vec4 vK;
 #endif
+#ifdef TAIL
+attribute vec3 rest;
+#endif
+#ifdef CROWD
+attribute vec4 rig; uniform float uJoy;
+#endif
+#if defined(SKIN)||defined(FUR)
+attribute vec4 rig; uniform mat4 uB[24]; uniform vec2 uFur;
+#endif
+#ifdef FUR
+varying float vF;
+#endif
 void main(){ vec3 p=position,n=normal; vC=vec4(pow(acol.rgb,vec3(2.2)),acol.a); vUv=uv*uS;
 #ifdef PROP
-vK=vec4(position,kind/30.);
+vK=vec4(REST,kind/30.);
+#endif
+#ifdef SKIN
+/* two bones and a weight */ mat4 sk=uB[int(rig.x+.5)]*(rig.z/255.)+uB[int(rig.y+.5)]*(1.-rig.z/255.); p=(sk*vec4(p,1.)).xyz; n=normalize(mat3(sk)*n);
+#endif
+#ifdef CROWD
+/* onlookers: rig = part (0 body, 1 right arm, 2 left arm, 3 head), how far down the arm, height and distance of the shoulder. Each one cheers in a way of their own */
+{ float s1=fract(instanceMatrix[3].x*.371+instanceMatrix[3].z*.613),s2=fract(s1*17.3),T=uTime*(4.4+2.2*s2)+s1*40.,on=smoothstep(.15,.5,sin(uTime*.55+s1*25.)*.5+.62)*(.55+.45*uJoy); float py=rig.z/100.,sd=rig.x>1.5?-1.:1.;
+if(rig.x>2.5){ float w=rig.y/255.,a=(.45*sin(uTime*.8+s1*30.)+.15*sin(uTime*2.3+s2*9.))*w,b=(.10*sin(T)*on-.05)*w; p.y-=py; p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz; n.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*n.yz; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz; p.y+=py; }
+else if(rig.x>.5){ float w=rig.y/255.,el=smoothstep(.30,.48,w),up,fo,be; if(s2<.36){ /* one arm waves */ float k=step(0.,sd*(s1-.5)); up=mix(.12,2.45+.28*sin(T*1.5),k*on); fo=.1*k*on; be=mix(.25,-.35*sin(T*1.5),k*on); } else if(s2<.72){ /* both arms up */ up=mix(.12,2.3+.35*sin(T+sd*.3),on); fo=.15; be=.25+.35*on*(sin(T)*.5+.5); } else { /* claps */ up=.16; fo=mix(.1,1.05,on); be=mix(.25,1.05+.38*sin(T*2.),on); }
+vec3 q=p-vec3(sd*rig.w/400.,py,0.); float L=-.30*py/1.3; /* forearm about the elbow: inwards */ { vec3 r=q-vec3(0.,L,0.); float a=-sd*be*el*.85; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); r.xy=m*r.xy; n.xy=mix(n.xy,m*n.xy,el); q=r+vec3(0.,L,0.); } { float a=fo*1.15; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); q.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*q.yz; n.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*n.yz; } { float a=sd*up; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); q.xy=m*q.xy; n.xy=m*n.xy; } p=q+vec3(sd*rig.w/400.,py,0.); }
+float sw=(.035*sin(T*.5)*(.3+on)+.012*sin(uTime*1.1+s1*20.))*p.y; p.x+=sw; p.z+=.02*sin(T*.5+1.)*on*p.y; p.y+=abs(sin(T*.5))*.13*on*step(.30,s2)*(.4+.6*uJoy)+.006*sin(uTime*2.+s1*9.)*smoothstep(.9,1.3,p.y); }
+#endif
+#ifdef FUR
+/* coat: thin shells, one per instance, each a little further out; hair sags and is combed back */
+vF=(float(gl_InstanceID)+1.)/uFur.y; { float L=uFur.x*rig.w/255.; p+=(n*vF+SAG*vF*vF)*L; } if(rig.w<2.) vF=9.;
 #endif
 #ifdef INSTANCING
 mat4 m=modelMatrix*instanceMatrix;
@@ -79,6 +106,9 @@ vY=w.y; vN=mat3(m)*n; vW=w.xyz; w=bend(w); vec4 v=viewMatrix*w; gl_Position=proj
 uniform sampler2D map,nmap,map2; uniform vec4 uRoad; uniform vec3 uDust; uniform float uMirror,uN,uGloss,uWet,uFlash,uCamZ; uniform vec3 uSkyC,uGndC,uTint,uLampP[4],uLampC; uniform float uSnow,uNight; varying vec3 vN,vW; varying vec2 vUv; varying vec4 vC; varying float vY;
 #ifdef BOX
 varying vec3 vL,vLN,vA,vB;
+#endif
+#ifdef FUR
+varying float vF;
 #endif
 #ifdef PROP
 varying vec4 vK;
@@ -128,14 +158,20 @@ a.rgb=vC.rgb;
 #ifdef PROP
 gl=vC.a; float em=step(.995,vC.a);
 if(vK.w>5.5){ float q=sin(atan(-vK.z,vK.x)+vK.y*5.2),w=fwidth(q)+.02; a.rgb=mix(vec3(.02,.20,.09),vec3(.45,.02,.02),smoothstep(-w,w,q))*(.9+.2*n3(vK.xyz*22.)); }
+#ifdef FUR
+if(vF>1.5) discard; { vec3 h=HAIR,k=vK.xyz-h*dot(vK.xyz,h)*.55; float q=n3(k*265.)*.62+n3(k*118.+3.)*.38,px=length(fwidth(vK.xyz)),t=.30+.48*vF; /* strands thin out towards the tip; when they are finer than a dot they become a veil */ float v=mix(smoothstep(t-.07,t+.07,q),.85-.8*vF,smoothstep(.0035,.010,px)); if(v<.06) discard; a.a=v; a.rgb*=.66+.62*vF; gl*=.6; }
+#endif
 float fur=clamp(1.-abs(vK.w-1.)*2.,0.,1.),clo=smoothstep(1.5,1.9,vK.w)*step(vK.w,5.5),px=length(fwidth(vK.xyz));
 if(fur>.01&&px<.02){ // hairs lie back and down: noise drawn out along that way, which also tips the normal
-vec3 h=vec3(0.,-.55,.835),k=vK.xyz-h*dot(vK.xyz,h)*.86; float a1=n3(k*150.),a2=n3(k*62.+7.),f1=smoothstep(.010,.003,px),f2=smoothstep(.024,.008,px); a.rgb*=1.+fur*((a1-.5)*.60*f1+(a2-.5)*.34*f2);
+vec3 h=HAIR,k=vK.xyz-h*dot(vK.xyz,h)*.86; float a1=n3(k*150.),a2=n3(k*62.+7.),f1=smoothstep(.010,.003,px),f2=smoothstep(.024,.008,px); a.rgb*=1.+fur*((a1-.5)*.60*f1+(a2-.5)*.34*f2);
 vec3 g=vec3(dFdx(a1*f1+a2*f2*1.6),dFdy(a1*f1+a2*f2*1.6),0.),s1=dFdx(vW),s2=dFdy(vW); n=normalize(n-fur*.0028*(g.x*s1/max(dot(s1,s1),1e-8)+g.y*s2/max(dot(s2,s2),1e-8))); }
 if(clo>.01){ // woven stripes (3) and a checked headscarf (4): cream on dark wool, brown on pale
 float wa=smoothstep(2.6,2.95,vK.w)*(1.-smoothstep(3.1,3.5,vK.w)),wb=smoothstep(3.55,3.9,vK.w),lu=dot(a.rgb,vec3(.3,.5,.2)); vec3 o=lu>.22?a.rgb*vec3(.34,.22,.15):mix(a.rgb,vec3(.62,.55,.42),.72);
 float s=abs(vK.x)<.34?abs(vK.x):vK.y*.75+vK.z*.55,w2=fwidth(s*15.)+.02,q=abs(fract(s*15.)-.5); a.rgb=mix(a.rgb,o,wa*(1.-smoothstep(.085-w2*.5,.085+w2*.5,q))*(1.-smoothstep(.3,.8,w2)));
 vec2 t2=vec2(vK.x*.8+vK.z*.45+vK.y*.25,vK.y-vK.z*.3+vK.x*.2)*21.,f2=abs(fract(t2)-.5),w3=fwidth(t2)+.03; float ck=max(1.-smoothstep(.10-w3.x*.5,.10+w3.x*.5,f2.x),1.-smoothstep(.10-w3.y*.5,.10+w3.y*.5,f2.y)); a.rgb=mix(a.rgb,vec3(.66,.60,.48),wb*mix(ck,.36,smoothstep(.35,.9,max(w3.x,w3.y)))*.85); }
+if(vK.w<-.5&&px<.012){ /* -1: scaly hide, -2: wet mottled skin, -3: feathers */ vec3 q=vK.xyz*(vK.w>-1.5?62.:vK.w>-2.5?46.:40.),b=floor(q); float d1=9.,d2=9.,id=0.; for(int i=0;i<27;i++){ vec3 o=vec3(i%3-1,(i/3)%3-1,i/9-1),c=b+o; vec3 r=o+vec3(h3(c),h3(c+7.1),h3(c+3.7))*.8+.1-(q-b); float d=dot(r,r); if(d<d1){ d2=d1; d1=d; id=h3(c+1.3); } else if(d<d2) d2=d; } d1=sqrt(d1); d2=sqrt(d2); float e=smoothstep(.0,.22,d2-d1),f=smoothstep(.012,.003,px),H;
+if(vK.w>-1.5){ a.rgb*=mix(1.,(.45+.55*e)*(.82+.4*id),f); gl=mix(gl,gl*(.5+.9*e),f); H=e*(1.-d1*.5); } else if(vK.w>-2.5){ float m=n3(vK.xyz*19.),z=n3(vK.xyz*52.); a.rgb*=.80+.55*m*m+.25*(z-.5); a.rgb=mix(a.rgb,a.rgb*vec3(1.7,1.9,1.8)+.04,smoothstep(.34,.12,d1)*step(.55,id)*f); H=.35*(1.-smoothstep(.0,.5,d1))+z*.5; gl*=.9+.15*z; } else { float s=sin(atan(vK.x,vK.z)*9.+vK.y*40.); H=e*.6; a.rgb*=mix(1.,.80+.28*e+.10*id,f); gl*=.7; }
+vec3 g=vec3(dFdx(H),dFdy(H),0.)*f,s1=dFdx(vW),s2=dFdy(vW); n=normalize(n-.0030*(g.x*s1/max(dot(s1,s1),1e-8)+g.y*s2/max(dot(s2,s2),1e-8))); }
 if(clo>.01&&px<.006){ vec3 w=vK.xyz*900.; float t=sin(w.x+w.z*.5)*sin(w.y)*smoothstep(.0025,.0008,px),b1=n3(vK.xyz*vec3(38.,16.,38.)); a.rgb*=1.+clo*(t*.16+(b1-.5)*.22); }
 #endif
 a.rgb*=uTint;
@@ -263,10 +299,10 @@ export class Shadows {
   constructor(r) {
     this.r = r; const rt = n => { const d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: d, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
     this.A = rt(2048); this.A2 = rt(2048); this.B = rt(1024); this.px = new T.Scene(); this.px.matrixWorldAutoUpdate = false; this.mat4 = { value: new T.Matrix4() }; this.job = null; for (const k of [this.A, this.A2, this.B]) { r.setRenderTarget(k); r.clear(); } r.setRenderTarget(null); /* must exist even when shadows are off: an empty shadow sampler blanks every surface */ U.uShA.value = this.A.depthTexture; U.uShB.value = this.B.depthTexture; this.ca = new T.OrthographicCamera(-58, 58, 58, -58, 1, 320); this.cb = new T.OrthographicCamera(-15, 15, 15, -15, 1, 120); this.ca.layers.set(1); this.cb.layers.set(2); this.at = V3(1e9, 0, 0); this.sun = V3(0, 0, 0);
-    const vs = 'varying vec2 u; void main(){ u=uv; vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\ngl_Position=projectionMatrix*viewMatrix*modelMatrix*w; }'; this.m = new T.ShaderMaterial({ vertexShader: vs, fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false }); this.ma = new T.ShaderMaterial({ uniforms: { map: { value: null } }, vertexShader: vs, fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ if(texture2D(map,u).a<.42) discard; gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false });
+    const vs = 'varying vec2 u; attribute vec4 rig; uniform mat4 uB[24]; uniform float uSk; void main(){ u=uv; vec4 w=vec4(position,1.); if(uSk>.5) w=(uB[int(rig.x+.5)]*(rig.z/255.)+uB[int(rig.y+.5)]*(1.-rig.z/255.))*w;\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\ngl_Position=projectionMatrix*viewMatrix*modelMatrix*w; }'; const un = () => ({ uB: { value: new Float32Array(384) }, uSk: { value: 0 } }); this.m = new T.ShaderMaterial({ uniforms: un(), vertexShader: vs, fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false }); this.ma = new T.ShaderMaterial({ uniforms: { ...un(), map: { value: null } }, vertexShader: vs, fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ if(texture2D(map,u).a<.42) discard; gl_FragColor=vec4(1.); }', side: T.DoubleSide, colorWrite: false });
   }
   /** marks what casts a shadow: layer 1 scenery, 2 moving things, 3 leaves */
-  tag(o, l) { o.traverse(m => { const a = m.material; if (!m.isMesh || !a?.defines || a.transparent || !a.uniforms?.uFlash) return; if (a.defines.ALPHA) { m.layers.enable(3); this.ma.uniforms.map.value = a.uniforms.map.value; } else m.layers.enable(l); }); }
+  tag(o, l) { o.traverse(m => { const a = m.material; if (!m.isMesh || !a?.defines || a.defines.FUR || a.transparent || !a.uniforms?.uFlash) return; if (a.defines.ALPHA) { m.layers.enable(3); this.ma.uniforms.map.value = a.uniforms.map.value; } else m.layers.enable(l); }); }
   aim(c, M, p, n) { const s = U.uSun.value, ext = c.right * 2, t = ext / n; c.position.copy(p).addScaledVector(s, c.far * .5); c.up.set(0, 1, 0); if (Math.abs(s.y) > .98) c.up.set(0, 0, 1); c.lookAt(p); c.updateMatrixWorld(); const q = p.clone().applyMatrix4(c.matrixWorldInverse.copy(c.matrixWorld).invert()), o = V3(0, 0, 0).applyMatrix4(c.matrixWorldInverse); void q; const dx = o.x % t, dy = o.y % t; c.position.add(V3(dx, dy, 0).applyQuaternion(c.quaternion)); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); M.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); }
   /** draws some objects into a map without touching the scene they belong to */
   cast(list, cam, leaves) { const p = this.px, r = this.r; p.children = list; p.overrideMaterial = this.m; r.render(p, cam); if (leaves) { p.overrideMaterial = this.ma; cam.layers.set(3); r.render(p, cam); cam.layers.set(1); } p.children = []; }
@@ -276,7 +312,7 @@ export class Shadows {
     const r = this.r, auto = r.autoClear, s = U.uSun.value; U.uShOn.value = 1; r.autoClear = false; const d = this.at.distanceTo(far); all ||= d > 60; if (all) this.job = null;
     if (!this.job && (all || d > 9 || this.sun.distanceToSquared(s) > 1e-6)) { this.sun.copy(s); this.at.copy(far); this.aim(this.ca, this.mat4, far, 2048); this.job = { todo: fixed.slice(), n: Math.max(1, Math.ceil(fixed.length / 8)) }; r.setRenderTarget(this.A2); r.clear(); }
     if (this.job) { const j = this.job, l = j.todo.splice(0, all ? 1e9 : j.n).flat(); for (const o of l) o.updateMatrixWorld(); r.setRenderTarget(this.A2); this.cast(l, this.ca, 1); if (!j.todo.length) { [this.A, this.A2] = [this.A2, this.A]; U.uShA.value = this.A.depthTexture; U.uShMA.value.copy(this.mat4.value); this.job = null; } }
-    for (const o of moving) o.updateMatrixWorld(); this.aim(this.cb, U.uShMB, near, 1024); r.setRenderTarget(this.B); r.clear(); this.cast(moving, this.cb); r.autoClear = auto;
+    for (const o of moving) o.updateMatrixWorld(); this.aim(this.cb, U.uShMB, near, 1024); r.setRenderTarget(this.B); r.clear(); /* bodies cast the shadow of their light copy */ const tw = []; for (const o of moving) o.traverseVisible(m => { const q = m.userData.lod; if (q && m.geometry === q[0]) { m.geometry = q[1]; tw.push(m); } }); this.cast(moving, this.cb); for (const m of tw) m.geometry = m.userData.lod[0]; r.autoClear = auto;
   }
 }
 export class Post {
@@ -323,7 +359,7 @@ o=1.-o*2.3/9.; gl_FragColor=vec4(vec3(mix(clamp(o,0.,1.),1.,smoothstep(35.,70.,z
 /** Parts of props.bin as geometries; part.pivot is where the part attaches. */
 export async function props(url = 'props.bin') {
   const r = await fetch(url); if (!r.ok) throw new Error('props ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
-  for (const k in h) { const { o, v, i, p } = h[k]; let q = 4 + n + o; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(b, q, v * 3), 3)); q += v * 12; const nb = new T.InterleavedBuffer(new Int8Array(b, q, v * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('kind', new T.InterleavedBufferAttribute(nb, 1, 3)); q += v * 4; /* kind: 0 plain, 30 fur, 60 cloth */ g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(b, q, v * 4), 4, true)); q += v * 4; g.setIndex(new T.BufferAttribute(new Uint32Array(b, q, i), 1)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(v * 2), 2)); out[k] = { geo: g, pivot: V3(...p) }; }
+  for (const k in h) { const { o, v, i, p, b: bo, y } = h[k]; let q = 4 + n + o; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(b, q, v * 3), 3)); q += v * 12; const nb = new T.InterleavedBuffer(new Int8Array(b, q, v * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('kind', new T.InterleavedBufferAttribute(nb, 1, 3)); q += v * 4; /* kind: 0 plain, 30 fur, 60 cloth */ g.setAttribute('acol', new T.BufferAttribute(new Uint8Array(b, q, v * 4), 4, true)); q += v * 4; g.setIndex(new T.BufferAttribute(new Uint32Array(b, q, i), 1)); if (bo) g.setAttribute('rig', new T.BufferAttribute(new Uint8Array(b, q + i * 4, v * 4), 4)); /* bone, bone, weight, length of hair */ g.setAttribute('uv', new T.BufferAttribute(new Float32Array(v * 2), 2)); out[k] = { geo: g, pivot: V3(...p), bones: bo, eyes: y }; }
   return out;
 }
 export { T };

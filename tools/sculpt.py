@@ -23,14 +23,14 @@ def field(pr, p):
         if q[0] == 'x': h = np.maximum(k - np.abs(-e - d), 0) / k; d = np.maximum(d, -e) + h * h * k / 4
         else: h = np.maximum(k - np.abs(e - d), 0) / k; d = np.minimum(d, e) - h * h * k / 4
     return d
-KD = {} # part → surface kind of each vertex
+TRI = [1.0] # more or fewer triangles for every sculpted part
 def sculpt(name, pr, vox=.012, tris=6000, paint=None, gloss=.10, kind=1, mix=.02, var=.10, dist=.35, pivot=(0, 0, 0), bump=None, clip=None):
     lo = np.min([np.minimum(q[1], q[2]) - max(q[3], q[4]) if q[0] == 'l' else q[1] - q[2].max() for q in pr if q[0] != 'x'], 0) - .04; hi = np.max([np.maximum(q[1], q[2]) + max(q[3], q[4]) if q[0] == 'l' else q[1] + q[2].max() for q in pr if q[0] != 'x'], 0) + .04
     n = np.ceil((hi - lo) / vox).astype(int) + 1; g = np.stack(np.meshgrid(*[lo[i] + vox * np.arange(n[i]) for i in range(3)], indexing='ij'), -1).astype(np.float32); f = np.concatenate([field(pr, s) for s in np.array_split(g, max(1, n[0] // 24))], 0)
     if bump: f = f + bump(g)
     F = lambda p: (lambda a: np.maximum(a, clip(p)) if clip else a)(field(pr, p) + (bump(p) if bump else 0))
     if clip: f = np.maximum(f, clip(g))
-    v, t, _, _ = marching_cubes(f, 0); v = lo + v * vox; o = obj(name, [tuple(a) for a in v], [tuple(int(i) for i in a) for a in t]); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / len(t)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.calc_loop_triangles()
+    v, t, _, _ = marching_cubes(f, 0); v = lo + v * vox; o = obj(name, [tuple(a) for a in v], [tuple(int(i) for i in a) for a in t]); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris * TRI[0] / len(t)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.calc_loop_triangles()
     v = np.array([a.co[:] for a in me.vertices]); t = np.array([a.vertices[:] for a in me.loop_triangles]); h = vox * .6; N = np.stack([(lambda e: F(v + e) - F(v - e))(np.eye(3)[i] * h) for i in range(3)], -1); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; flip = np.sum(np.cross(b - a, c - a) * N[t].sum(1), 1) < 0; t[flip] = t[flip][:, ::-1]
     cs = [q for q in pr if q[-2] is not None and not isinstance(q[-2], np.ndarray)]; W_ = np.stack([np.abs(dist1(q, v)) if q[0] == 'x' else dist1(q, v) for q in cs], -1); W_ = np.exp(-(W_ - W_.min(1, keepdims=True)) / (mix * .35)); W_ /= W_.sum(1, keepdims=True); C = W_ @ np.array([q[-2][:3] for q in cs])
@@ -44,23 +44,25 @@ def sculpt(name, pr, vox=.012, tris=6000, paint=None, gloss=.10, kind=1, mix=.02
             else: c = r
         out.append((*c, g_)); kd.append(kk)
     P[name] = [[Vector(a) for a in v], [Vector(a) for a in N], out, [int(i) for i in t.ravel()], Vector(pivot), dist]; KINDS[name] = kd; bpy.data.objects.remove(o); return name
+EYES, SIDE = [], SIDES
 def join(name, parts, pivot=None):
-    """several parts → one"""
+    """several parts → one; the vertex count of each part and the eyes are kept for rig.py"""
+    SIDE[name] = dict(parts=[[k, len(P[k][0])] for k in parts], eyes=EYES[:]); EYES.clear()
     V, N, C, I, K_ = [], [], [], [], []; d = pv = None
     for k in parts: a = P.pop(k); b = len(V); V += a[0]; N += a[1]; C += a[2]; I += [i + b for i in a[3]]; K_ += KINDS.pop(k, [0] * len(a[0])); pv = pv or a[4]; d = d or a[5]
     P[name] = [V, N, C, I, Vector(pivot) if pivot else pv, d]; KINDS[name] = K_
 def cap(a0, a1, r, m, seg=18, n=4): return lathe((0, 0, 0), [(max(.0001, r * math.sin(a0 + (a1 - a0) * i / n)), r * math.cos(a0 + (a1 - a0) * i / n)) for i in range(n + 1)], m, seg)
 def eye(c, r, d, iris, mt, lid, sc=(.80, .76, .70), ai=.62, ap=.34, slit=1, up=1.05, low=.55, tilt=0, lash=None, seg=18):
     """eyeball looking along d: pupil, iris with dark edge, white, upper and lower lid. ai/ap: half angle of iris/pupil; up/low: how far the lids stay open (radians from the gaze)"""
-    R_ = Vector(d).normalized().to_track_quat('Z', 'Y'); o = [cap(.001, ap, r * 1.004, mt((.006, .005, .005), .04), seg, 3), cap(ap, ap + (ai - ap) * .55, r * 1.002, mt(tuple(x * 1.35 for x in iris), .06), seg, 2), cap(ap + (ai - ap) * .55, ai * .93, r, mt(iris, .06), seg, 2), cap(ai * .93, ai * 1.06, r, mt(tuple(x * .18 for x in iris), .06), seg, 1), cap(ai * 1.06, 1.9, r * .998, mt(sc, .10), seg, 5 if seg > 12 else 3)]
+    EYES.append([[round(float(q), 4) for q in c], r, [round(float(q), 4) for q in Vector(d).normalized()], up, low]); R_ = Vector(d).normalized().to_track_quat('Z', 'Y'); o = [cap(.001, ap, r * 1.004, mt((.006, .005, .005), .04), seg, 3), cap(ap, ap + (ai - ap) * .55, r * 1.002, mt(tuple(x * 1.35 for x in iris), .06), seg, 2), cap(ap + (ai - ap) * .55, ai * .93, r, mt(iris, .06), seg, 2), cap(ai * .93, ai * 1.06, r, mt(tuple(x * .18 for x in iris), .06), seg, 1), cap(ai * 1.06, 1.9, r * .998, mt(sc, .10), seg, 5 if seg > 12 else 3)]
     for i in (0, 1, 2): o[i].scale = (slit if i == 0 else 1, 1, 1)
-    o.append(ell_((r * .30, r * .42, r * .86), (r * .15, r * .15, r * .05), mt((.95, .95, .95), .05)))
+    o.append(ell_((r * .28, r * .24, r * .915), (r * .15, r * .15, r * .05), mt((.95, .95, .95), .05)))
     for s_, op in ((1, up), (-1, low)):
         # a lid is a slice of a slightly larger sphere, turned about the eye's side axis
-        v, f = [], []; na, nb = (10, 4) if seg > 12 else (8, 3)
+        v, f = [], []; na, nb = (12, 4) if seg > 12 else (8, 3); back = 2.75 if s_ > 0 else 1.75; nb += 3 if s_ > 0 else 0 # the upper lid reaches far back, so that it can close
         for i in range(na + 1):
             th = math.pi * i / na
-            for j in range(nb + 1): e = op * math.sin(th) ** .55 + (1.75 - op * math.sin(th) ** .55) * j / nb; rr = r * (1.10 if j else 1.02); x, y, z = rr * math.cos(th), rr * math.sin(th) * math.sin(e), rr * math.sin(th) * math.cos(e); v.append((x, s_ * y, z))
+            for j in range(nb + 1): e = op * math.sin(th) ** .55 + (back - op * math.sin(th) ** .55) * j / nb; rr = r * (1.10 if j else 1.02); x, y, z = rr * math.cos(th), rr * math.sin(th) * math.sin(e), rr * math.sin(th) * math.cos(e); v.append((x, s_ * y, z))
         for i in range(na): f += [(i * (nb + 1) + j, (i + 1) * (nb + 1) + j, (i + 1) * (nb + 1) + j + 1, i * (nb + 1) + j + 1)[::(1 if s_ > 0 else -1)] for j in range(nb)]
         o.append(obj('lid', v, f, mt(lid if s_ > 0 else tuple(x * .9 for x in lid), .7), True))
     if lash: o.append(tube([(r * 1.08 * math.cos(a), r * 1.10 * math.sin(a) * math.sin(up), r * 1.12 * math.sin(a) * math.cos(up)) for a in [.25 + 2.64 * i / 10 for i in range(11)]], r * .07, mt(lash, .5), 4))

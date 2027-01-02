@@ -1,4 +1,6 @@
 // The signature ride of each site, and the raised side routes. An act owns one stretch of track: platforms to ride on ("decks"), moving rivals and a goal.
+const clamp_ = v => Math.max(-1, Math.min(1, v));
+import { Camel } from './rig.js';
 import { T, U, V3, C } from './gfx.js';
 import { M, Chunk, Geo, rnd, ss, mix, arch } from './world.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), R = Math.random, k1 = (v, a = 0) => [v, v, v, a];
@@ -41,7 +43,7 @@ export function makeActs(env) {
   // blank walls of Djerba: the painting appears strip by strip
   const walls = [0, 1, 2, 3, 4, 5].map(i => { const o = new T.Group(), g = new Geo(), N = 20, s = i % 2 ? -1 : 1, u0 = (i % 2) * .5, v1 = 1 - (i >> 1) * .25, p = new Geo(); p.box(-.16, 0, -15, .14, 7.4, 0, 3, k1(1)); p.box(-.24, 7.4, -15.2, .22, 7.6, .2, 3, k1(.9)); for (let k = 0; k < N; k++) { const a = k / N, b = (k + 1) / N, U0 = s > 0 ? 1 - a : a, U1 = s > 0 ? 1 - b : b, x = -s * .19; g.quad(...(s > 0 ? [[x, .1, -b * 15], [x, .1, -a * 15], [x, 7.35, -a * 15], [x, 7.35, -b * 15]] : [[x, .1, -a * 15], [x, .1, -b * 15], [x, 7.35, -b * 15], [x, 7.35, -a * 15]]), s > 0 ? [u0 + .002 + (1 - U1) * .496, v1 - .248, u0 + .002 + (1 - U0) * .496, v1 - .002] : [u0 + .002 + U0 * .496, v1 - .248, u0 + .002 + U1 * .496, v1 - .002], k1(1)); } const w = new T.Mesh(p.geo(), M.white), m = new T.Mesh(g.geo(), M.mural); w.frustumCulled = m.frustumCulled = false; o.add(w, m); o.visible = false; root.add(o); return { o, m, s, N, at: 30 + i * 42, n: 0 }; });
   // camel to ride, with walking legs
-  const cam = (() => { const g = P.camel.geo.clone(), p = g.attributes.position, b = Float32Array.from(p.array), ix = []; for (let i = 0; i < p.count; i++) if (b[i * 3 + 1] < 1.2 && Math.abs(b[i * 3]) > .05) ix.push(i); const m = new T.Mesh(g, M.prop), o = grp(m, mesh('saddle')); m.frustumCulled = false; o.userData.step = t => { for (const i of ix) { const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2], f = (x > 0 ? 0 : 3.14) + (z > 0 ? 1.3 : 0), k = (1.2 - y); p.array[i * 3 + 2] = z + Math.sin(t + f) * k * .62; p.array[i * 3 + 1] = y + Math.max(0, Math.cos(t + f)) * .22 * Math.min(1, k); } p.needsUpdate = true; }; return o; })();
+  const ride = new Camel(P), cam = grp(ride.g); cam.userData.step = (t, dt, u = 0) => ride.step(t, .9, u, dt);
   // rope swings
   const ropes = [172, 212, 252].map(at => { const h = mesh('handle', 'propD'), c = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 6).translate(0, -.5, 0), M.prop), n = c.geometry.attributes.position.count; c.geometry.setAttribute('acol', new T.BufferAttribute(new Uint8Array(n * 4).fill(170), 4, true)); c.frustumCulled = false; const g = grp(c, h); return { g, c, h, at, a: 0 }; });
   const hide = () => { for (const o of [ship, line, cam, ...walls.map(w => w.o), ...ropes.map(r => r.g), ...Object.values(forkG), ...Object.values(A).map(a => a.g)]) o.visible = false; };
@@ -87,7 +89,7 @@ export function makeActs(env) {
       // swinging from palm to palm
       if (cur?.act === 'oasis' && !g.sw && g.air && !g.fly) for (const r of ropes) if (!r.used && Math.abs(g.s - a0 - r.at + 2.2) < 1.6 && Math.abs(g.x) < 2.2 && g.y > .15) { r.used = 1; g.sw = { r, t: 0 }; env.fx('jump'); } if (g.sw) { const w = g.sw; w.t += dt / .95; const th = mix(-.42, .78, ss(0, 1, w.t)), r = w.r; rope(r, th); r.c.rotation.y = 0; g.y = 8.1 - 5.2 * Math.cos(th) - 1 - 1.02; r.g.position.x += (g.x - r.g.position.x) * .3; const want = a0 + r.at + 5.2 * Math.sin(th) + .1; g.s += clamp(want - g.s, -dt * 6, dt * 14); g.vy = 0; if (w.t >= 1) { r.a = .7; g.sw = null; g.air = true; g.vy = 7.6; g.spin = R() < .5 ? -1 : 1; g.sp = 0; if (S.on) { S.p++; env.score(80); env.pop(env.t.swing); } env.fx('wing'); } }
       // mount
-      cam.visible = !!g.cam; if (g.cam) { g.cp = (g.cp || 0) + dt * (5 + g.v * .42); cam.position.set(g.x, g.y + .10 * Math.abs(Math.sin(g.cp)), -g.s); cam.rotation.set(.05 * Math.sin(g.cp * 2), -g.vx * .03, -g.vx * .012); cam.userData.step(g.cp); if (!S.on && g.s > S.b) { g.cam = 0; env.fx('land'); } } },
+      cam.visible = !!g.cam; if (g.cam) { g.cp = (g.cp || 0) + dt * (5 + g.v * .42); cam.position.set(g.x, g.y + .10 * Math.abs(Math.sin(g.cp)), -g.s); cam.rotation.set(.05 * Math.sin(g.cp * 2), -g.vx * .03, -g.vx * .012); cam.userData.step(g.cp, dt, clamp_(g.vx * .12)); if (!S.on && g.s > S.b) { g.cam = 0; env.fx('land'); } } },
     bend() { return cur?.act === 'eljem' ? -.0052 * ss(a0 - 10, a0 + 30, G.s) * (1 - ss(S.b - 45, S.b + 5, G.s)) : 0; }, slope() { return cur?.act === 'sidi' ? .0011 * ss(a0 - 40, a0 + 20, G.s) * (1 - ss(S.b - 60, S.b, G.s)) : 0; },
     near: s => cur && s > cur.a - 4 && s < cur.b || fork && s > fork.a - 6 && s < fork.b + 4, inFork: n => fork && n * 50 < fork.b && (n + 1) * 50 > fork.a, get a0() { return a0; }, ropes, ship, walls };
   return api;

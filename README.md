@@ -38,7 +38,7 @@ Three-lap races against seven rivals on nine closed circuits, from the switchbac
 
 ## Brooms
 
-Two games in the air, on palm brooms (Grand Prix → Brooms). Lean to turn; the big arrow climbs, the small one dives, hands off holds the height. The purple button does a looping, or a sideways roll while leaning: nothing can touch the rider meanwhile. With a finger: drag in any direction, double tap for the looping. Keyboard: arrows, space, L looping, E pass, R half-turn.
+Two games in the air, on palm brooms (Grand Prix → Brooms). Lean to turn; the green ▲ button climbs and the blue ▼ button dives (or slide the finger up and down), hands off holds the height. A gauge beside them shows your height, with a gold mark at the height to aim for. The purple button does a looping, or a sideways roll while leaning: nothing can touch the rider meanwhile. With a finger: drag in any direction, double tap for the looping. Keyboard: arrows, space, L looping, E pass, R half-turn.
 
 - **Broom race:** three laps above Carthage. Rings give speed, more so in a looping; columns of warm air throw the broom upwards; a golden dragonfly flies ahead, and catching it gives turbo and a shield.
 - **Broom match:** four against four in the amphitheatre of El Jem, two halves of a minute, six hoops, keepers, kick-off after each goal. One button shoots, dashes or asks for the ball, another passes, a third turns round. A goal is worth 10. The golden dragonfly comes back several times: whoever catches it gives the team more speed, double goals or a mirage that confuses the others; the last one is worth 50 and ends the match. A draw goes to a golden goal. Flying prickly pears daze those who do not dodge. The match sheet lists goals, shots, possession, steals and saves.
@@ -63,6 +63,7 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 | `js/acts.js` | the signature rides and the side routes |
 | `js/circuits.js`, `js/circuit3d.js` | shapes of the circuits; bending the scenery along them |
 | `js/gp.js`, `js/gpui.js`, `js/gptext.js` | racing, rivals and attacks; race screens, cups and garage; wording |
+| `js/rig.js` | skeletons, fur, faces and body language of the characters, camel and horses, and the crowd |
 | `js/match.js` | the broom match: arena, teams, ball, dragonfly |
 | `js/life.js`, `js/mood.js`, `js/ghost.js` | passers-by; time of day and seasons; ghost races |
 | `img/` | site pictures, taken in the game with `tools/shot.js` |
@@ -71,6 +72,6 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 | `tex/`, `props.bin`, `life.bin`, `karts.bin`, `cast.bin`, `broom.bin` | generated textures and models |
 
 `tools/` regenerates the art (Python with `bpy`, numpy, scipy, Pillow): `textures.py`, `ashlar.py`, `cliff.py`, `plants.py`,
-`facades_tn.py`, `facades_n.py` (their relief maps), `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `rivals.py` (the seven drivers, `cast.bin`), `brooms.py`, `icons.js`, then `pack.py`. Tests need the local server above and
+`facades_tn.py`, `facades_n.py` (their relief maps), `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `rivals.py` (the seven drivers, `cast.bin`), `rig.py` (bones, skin weights and hair; run it on fresh, not yet rigged output of the three scripts before it), `brooms.py`, `icons.js`, then `pack.py`. Tests need the local server above and
 Playwright: `tools/soak.js` (autopilot runs), `tools/ui.js` (touch interface), `tools/acts.js` (each signature ride), `tools/sound.js` (music levels),
-`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/match.js` (whole broom matches, or pictures of them), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/wide.js` (every screen held sideways), `tools/quality.js` (all picture qualities show the same scene), `tools/pace.js` (the automatic quality rule against pretend phones), `tools/shot.js` and `tools/gp.js` (screenshots).
+`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/match.js` (whole broom matches, or pictures of them), `tools/height.js` (climb and dive buttons), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/wide.js` (every screen held sideways), `tools/quality.js` (all picture qualities show the same scene), `tools/pace.js` (the automatic quality rule against pretend phones), `tools/shot.js` and `tools/gp.js` (screenshots).

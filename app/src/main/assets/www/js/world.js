@@ -55,7 +55,7 @@ export function materials(props) {
 }
 const LOW = new Map(), HIGH = new Map();
 /** far pieces of scenery show their small copies of the models */
-export function detail(o, far) { if (!LOW.size) { for (const k in P) if (P[k + "_lo"]) { LOW.set(P[k].geo, P[k + "_lo"].geo); HIGH.set(P[k + "_lo"].geo, P[k].geo); } LOW.set(0, 0); } if (o.far === far) return; o.far = far; for (const m of o.children) if (m.isInstancedMesh) { const g = (far ? LOW : HIGH).get(m.geometry); if (g) m.geometry = g; } }
+export function detail(o, far) { if (!LOW.size) { for (const k in P) if (P[k + "_lo"]) { LOW.set(P[k].geo, P[k + "_lo"].geo); HIGH.set(P[k + "_lo"].geo, P[k].geo); } LOW.set(0, 0); } if (o.far === far) return; o.far = far; for (const m of o.children) if (m.userData.two) m.geometry = m.userData.two[far ? 1 : 0]; else if (m.isInstancedMesh) { const g = (far ? LOW : HIGH).get(m.geometry); if (g) m.geometry = g; } }
 class Chunk {
   constructor(seed) { this.g = {}; this.r = rnd(seed); this.seed = seed; this.lamps = []; this.put = []; }
   m(k) { if (!this.g[k]) (this.g[k] = new Geo()).chunk = this; return this.g[k]; }

@@ -2,7 +2,7 @@
 Origin at the seat; the hands reach the wheel, the handlebar or the reins of their own vehicle."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sculpt import *
-reset(8); _c = {}; ONLY = (os.environ.get('ONLY') or '').split(',') if os.environ.get('ONLY') else None
+reset(8); TRI[0] = 1.6; _c = {}; ONLY = (os.environ.get('ONLY') or '').split(',') if os.environ.get('ONLY') else None
 def M_(c, r=.85, k=0):
     if (c, r, k) not in _c: m = _c[(c, r, k)] = mat('m%d' % len(_c), c, rough=r); m['kind'] = k
     return _c[(c, r, k)]
@@ -80,7 +80,7 @@ if want('fennec'):
     DB = CL((.014, .040, .13)); sm = [braid(ja, [(.0, .03), (.0, .25), (.0, .53)], .0045, DB, 5, 12)] + [braid(ja, [(e * .050, .415), (e * .050, .335), (e * .085, .325), (e * .118, .335), (e * .118, .415), (e * .050, .415)], .0035, DB, 4, 0) for e in (-1, 1)] + [braid(ja, [(e * .045, .395), (e * .123, .395)], .0045, DB, 4, 4) for e in (-1, 1)] + [ell_(braid_at(ja, .016, .12 + .085 * i), (.0095, .005, .0095), M_((.42, .24, .06), .3), 10) for i in range(5)]
     take('fj2', sm, dist=.2); parts.append('fj2')
     ex = [ell_(H.p((0, .342, -.060)), (.026, .021, .019), M_(K, .25), 14)]
-    for e in (-1, 1): ex += eye(H.p((e * .090, .143, .035)), .050, H.d((e * .46, .86, .04)), (.11, .045, .012), M_, FD, sc=(.30, .22, .15), ai=.92, ap=.50, up=.92, low=.72, lash=K) + whisk(H, e, .25, -.085)
+    for e in (-1, 1): ex += eye(H.p((e * .090, .143, .035)), .050, H.d((e * .46, .86, .04)), (.11, .045, .012), M_, FD, sc=(.30, .22, .15), ai=.92, ap=.50, up=.76, low=.72, lash=K) + whisk(H, e, .25, -.085)
     take('fx', ex, dist=.25); parts += ['fx', scarf('fs', (0, .085, .600), .125, RD, IV)]; build('fennec', parts)
 # ------------------------------------------------------------------ Nouara, a flamingo in a taxi: straw mdhalla with jasmine
 if want('flamingo'):
@@ -112,7 +112,7 @@ if want('flamingo'):
     for i in range(7): a = 2.1 + .11 * i; hat += [ell_((.137 * math.cos(a) + .005 * (i % 2), -.01 + .137 * math.sin(a), .172 + .016 * (i % 3)), (.016, .010, .016), M_((.90, .88, .80), .6), 8, (0, 0, a))]
     for q in hat: q.scale = tuple(x * 1.0 for x in q.scale)
     ex = H.put(hat)
-    for e in (-1, 1): ex += eye(H.p((e * .066, .052, .022)), .026, H.d((e * .86, .50, .06)), (.72, .42, .05), M_, F1, sc=(.80, .62, .30), ai=.95, ap=.36, up=1.0, low=.8, lash=K)
+    for e in (-1, 1): ex += eye(H.p((e * .066, .052, .022)), .026, H.d((e * .86, .50, .06)), (.72, .42, .05), M_, F1, sc=(.80, .62, .30), ai=.95, ap=.36, up=.80, low=.8, lash=K)
     take('lx', ex, dist=.25); parts += ['lx', scarf('ls', (0, .245, .520), .092, (.03, .22, .30), IV, 1, 1500)]; build('flamingo', parts)
 # ------------------------------------------------------------------ Ammar, a dromedary at the wheel of the louage
 if want('jmal'):
@@ -134,7 +134,7 @@ if want('jmal'):
     take('jb', em, dist=.2); parts.append('jb')
     ex = H.put(chechia(.135, .118, h=.125, y=-.045))
     for e in (-1, 1):
-        ex += eye(H.p((e * .083, .088, .036)), .036, H.d((e * .78, .60, .02)), (.07, .032, .012), M_, CA, sc=(.16, .11, .08), ai=1.0, ap=.5, slit=1.3, up=.62, low=.62, lash=K)
+        ex += eye(H.p((e * .083, .088, .036)), .036, H.d((e * .78, .60, .02)), (.07, .032, .012), M_, CA, sc=(.16, .11, .08), ai=1.0, ap=.5, slit=1.3, up=.56, low=.62, lash=K)
         for i in range(5): a = .5 + .5 * i; b = H.p((e * .098 + e * .018 * math.sin(a), .108 - .034 * math.cos(a) * 1.0, .058)); ex.append(tube([b, tuple(np.array(b) + np.array([e * .026, .016 - .010 * i * .6, .006])), tuple(np.array(b) + np.array([e * .040, .022 - .012 * i * .6, .020]))], lambda t: .0026 * (1.1 - t), M_(K, .6), 3))
     take('jx', ex, dist=.25); parts += ['jx', scarf('js', (0, .085, .555), .150, GN, IV, 1)]; build('jmal', parts)
 # ------------------------------------------------------------------ Karnit, an octopus from Kerkennah in a painted boat
@@ -156,10 +156,10 @@ if want('octopus'):
             for e in (-1, 1): r_ = rs[i]; p_ = Vector(c_[i]) + u * r_ * .86 + s * e * r_ * .50; l = lathe(tuple(p_), [(r_ * .30, .0), (r_ * .22, r_ * .15), (.0005, r_ * .03)], M_(O3, .40), 7); l.rotation_euler = (u + s * e * .5).to_track_quat('Z', 'Y').to_euler(); su.append(l)
     def op(p, n, c):
         s = noise.noise(p * 16) + .5 * noise.noise(p * 37); w = smooth(.0, .35, s); c = mixc(c, O2, .75 * w); c = mixc(c, O3, .55 * smooth(.28, .5, noise.noise(p * 23 + Vector((5, 1, 2)))))
-        c = mixc(c, O3, .6 * smooth(-.1, -.7, n.z) * (p.z < .35)); return (*c, .60, 0)
+        c = mixc(c, O3, .6 * smooth(-.1, -.7, n.z) * (p.z < .35)); return (*c, .60, -2)
     parts = [sculpt('oh', pr, .0125, 6820, op, .60, 0, bump=lambda g: -.0035 * np.maximum(0, np.sin(g[..., 0] * 88 + np.sin(g[..., 2] * 30)) * np.sin(g[..., 1] * 83) * np.sin(g[..., 2] * 79)))]
     ex = su
-    for e in (-1, 1): ex += eye((e * .150, .125, .560), .058, (e * .62, .78, .02), (.66, .38, .05), M_, O1, sc=(.75, .60, .35), ai=.95, ap=.40, slit=2.1, up=.80, low=.72)
+    for e in (-1, 1): ex += eye((e * .150, .125, .560), .058, (e * .62, .78, .02), (.66, .38, .05), M_, O1, sc=(.75, .60, .35), ai=.95, ap=.40, slit=1.45, up=.66, low=.72)
     bpy.context.view_layer.update(); hat = [lathe((0, 0, 0), [(.152, -.03), (.158, -.02), (.160, .03), (.150, .060), (.120, .078), (.06, .084), (.001, .085)], CL((.60, .57, .50)), 34), lathe((0, 0, 0), [(.160, -.032), (.166, -.02), (.166, .012), (.160, .020)], CL(BL), 34)]; M = Matrix.Translation((0, -.215, 1.055)) @ Matrix.Rotation(.40, 4, 'X') @ Matrix.Rotation(-.15, 4, 'Y')
     for q in hat: q.matrix_world = M @ q.matrix_world
     take('ox', ex + hat, dist=.25); build('octopus', parts + ['ox'])
@@ -187,12 +187,12 @@ if want('turtle'):
     def skin(p, n, c):
         d = np.sort(np.linalg.norm(CG - np.array(p), axis=-1))[:2]; g = math.exp(-((d[1] - d[0]) / .010) ** 2); w = smooth(-.2, .3, noise.noise(p * 11)); 
         if c[1] > .1 and c[0] < .4: c = mixc(mixc(TU, (.30, .30, .12), w), TD, .8 * g); c = mixc(c, TY, .6 * smooth(-.15, -.7, n.z))
-        return (*c, .34, 0)
+        return (*c, .34, -1)
     parts += [sculpt('th', H.prims(h), .0100, 2232, skin, .34, 0), sculpt('tl', li, .0125, 3472, skin, .34, 0, bump=lambda g: .003 * np.sin(g[..., 0] * 70) * np.sin(g[..., 1] * 75) * np.sin(g[..., 2] * 72))]
     ex = H.put([lathe((0, -.02, .085), [(.118, -.020), (.124, -.01), (.124, .045), (.112, .075), (.075, .092), (.001, .097)], CL(WH), 34)] + [ell_((.1245 * math.cos(a), -.02 + .1245 * math.sin(a), .105), (.006, .010, .012), CL(RD), 6, (0, 0, a + 1.57)) for a in [6.2832 * i / 20 for i in range(20)]] + [lathe((0, -.02, .085), [(.1245, -.018), (.1265, -.012), (.1245, -.004)], CL(RD), 34)])
     for i in range(3): # toenails
         ex += [ell_((e * (.17 + .042 * (i - 1)), -.16 * e + .145 - .012 * abs(i - 1), .030), (.014, .022, .014), M_((.22, .17, .09), .35), 8) for e in (-1, 1)]
-    for e in (-1, 1): ex += eye(H.p((e * .083, .092, .030)), .034, H.d((e * .74, .66, .04)), (.30, .15, .03), M_, TU, sc=(.10, .08, .04), ai=.95, ap=.46, up=.80, low=.70)
+    for e in (-1, 1): ex += eye(H.p((e * .083, .092, .030)), .034, H.d((e * .74, .66, .04)), (.30, .15, .03), M_, TU, sc=(.10, .08, .04), ai=.95, ap=.46, up=.66, low=.70)
     take('tx', ex, dist=.25); build('turtle', parts + ['tx', scarf('ts', (0, .125, .800), .118, (.55, .16, .03), IV, 1, 1600)])
 # ------------------------------------------------------------------ Jabali, a wild boar of Aïn Draham standing in his racing car, in a brown wool kachabia
 if want('boar'):
@@ -218,7 +218,7 @@ if want('boar'):
     co = CL((.42, .27, .11)); em = [braid(ka, [(0, .30), (0, .55), (0, .82)], .0075, co, 6, 14)] + [braid(ka, [(e * .012, .74 - .085 * i), (e * .050, .755 - .085 * i), (e * .062, .735 - .085 * i), (e * .046, .722 - .085 * i), (e * .012, .735 - .085 * i)], .0045, co, 5, 8) for e in (-1, 1) for i in range(5)] + [ell_(braid_at(ka, 0, .74 - .085 * i), (.014, .012, .014), co, 8) for i in range(5)]
     take('bb', em, dist=.2); parts.append('bb')
     ex = [tube([H.p(q) for q in [tuple(k) for k in curve([(e * .066, .318, -.128), (e * .102, .345, -.115), (e * .124, .372, -.055), (e * .112, .365, .010)], 8)]], lambda t: .0165 * (1.02 - t) ** .6, M_((.72, .62, .42), .28), 9) for e in (-1, 1)] + [tube([H.p(q) for q in [tuple(k) for k in curve([(e * .066, .285, -.100), (e * .095, .295, -.085), (e * .108, .31, -.050)], 5)]], lambda t: .013 * (1.02 - t) ** .6, M_((.66, .55, .36), .3), 8) for e in (-1, 1)]
-    for e in (-1, 1): ex += eye(H.p((e * .100, .142, .050)), .033, H.d((e * .60, .79, .05)), (.46, .20, .03), M_, B3, sc=(.30, .22, .15), ai=.95, ap=.40, up=.86, low=.66, lash=K)
+    for e in (-1, 1): ex += eye(H.p((e * .100, .142, .050)), .033, H.d((e * .60, .79, .05)), (.46, .20, .03), M_, B3, sc=(.30, .22, .15), ai=.95, ap=.40, up=.66, low=.66, lash=K)
     take('bx', ex, dist=.25); build('boar', parts + ['bx', scarf('bs', (0, .055, .880), .168, RD, GO, -1)])
 # ------------------------------------------------------------------ Mechmech, a tabby of the medina sitting cross-legged on a flying carpet, in an embroidered farmla
 if want('catd'):
@@ -262,7 +262,7 @@ if want('catd'):
         em += [braid(fa, [(e * (.088 + (.012 + .0045 * i) * math.cos(i * .8 + 2)), .215 + (.008 + .0045 * i) * math.sin(i * .8 + 2)) for i in range(9)], .0030, gt, 4, 0), ell_(braid_at(fa, e * .088, .315), (.009, .006, .009), M_((.03, .20, .16), .15), 8)]
     em += [ell_(braid_at(fa, 0, .11 + .032 * i), (.0085, .0075, .0085), gt, 8) for i in range(7)]; take('cb', em, dist=.2); parts.append('cb')
     ex = H.put(chechia(.118, .135, h=.130, y=-.012)) + [ell_(H.p((0, .210, -.032)), (.019, .012, .012), M_((.50, .16, .13), .3), 10)]
-    for e in (-1, 1): ex += eye(H.p((e * .080, .122, .020)), .046, H.d((e * .36, .92, .03)), (.20, .42, .06), M_, G1, sc=(.55, .55, .35), ai=1.02, ap=.48, slit=.42, up=.92, low=.74, lash=K) + whisk(H, e, .185, -.062, 4, .19)
+    for e in (-1, 1): ex += eye(H.p((e * .080, .122, .020)), .046, H.d((e * .36, .92, .03)), (.20, .42, .06), M_, G1, sc=(.55, .55, .35), ai=1.02, ap=.48, slit=.42, up=.76, low=.74, lash=K) + whisk(H, e, .185, -.062, 4, .19)
     take('cx', ex, dist=.25); build('catd', parts + ['cx'])
 bake([[k] for k in P])
 for k in list(P): lighter(k, 2600)

@@ -3,7 +3,7 @@ Modelled z-up, facing +y; exported y-up, facing -z. Vertex: float32 pos, int8 no
 from blib import *
 import numpy as np, json
 from mathutils.bvhtree import BVHTree
-OUT = sys.argv[1]; P = {}; KINDS = {}; R = random.Random(2)
+OUT = sys.argv[1]; P = {}; KINDS = {}; SIDES = {}; R = random.Random(2)
 def arrays(o):
     dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); me = ev.to_mesh(); me.transform(o.matrix_world); me.calc_loop_triangles(); return ev, me
 def take(name, objs, colf=None, ao=True, dist=.5, pivot=(0, 0, 0), smooth=None):
@@ -75,3 +75,4 @@ def pack():
         a = V.astype('<f4').tobytes() + np.hstack([np.clip(N * 127, -127, 127), np.array(KINDS.get(k) or [0] * len(N), np.float32)[:, None] * 30]).astype('i1').tobytes() + (np.clip(C, 0, 1) * 255).round().astype('u1').tobytes() + np.array(I, '<u4').tobytes()
         hd[k] = dict(o=off, v=len(V), i=len(I), p=[round(pv.x, 4), round(pv.z, 4), round(-pv.y, 4)]); off += len(a); blobs.append(a)
     js = json.dumps(hd, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); open(OUT, 'wb').write(len(js).to_bytes(4, 'little') + js + b''.join(blobs)); print({k: h['i'] // 3 for k, h in hd.items()}, off)
+    S_ = {k: v for k, v in globals().get('SIDES', {}).items() if k in P}; S_ and json.dump(S_, open(OUT + '.json', 'w'))

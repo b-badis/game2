@@ -1,4 +1,5 @@
 // Foxwave: track, rider physics, obstacles, camera and interface.
+import { FUR } from './rig.js';
 import { Shadows, T, U, V3, C, surf, tex, pending, sky, backdrop, water, Puffs, Post, props, WAKE } from './gfx.js';
 import { L, WORLDS, build, materials, M, ss, mix, Geo, rnd, detail } from './world.js';
 import { Hero } from './hero.js';
@@ -30,9 +31,10 @@ const QL = [[1.2, 2, 0, 1, 0, 0], [1.6, 4, 0, 4, 0, 1], [2.1, 4, 1, 4, 1, 1], [3
 const LAD = [[1.2, 2, 0, 1, 0, 0], [1.25, 2, 0, 1, 0, 1], [1.45, 2, 0, 4, 0, 1], [1.65, 4, 0, 4, 0, 1], [1.75, 4, 1, 4, 1, 1], [2, 4, 1, 4, 1, 1], [2.3, 4, 1, 4, 1, 1], [2.7, 4, 1, 6, 1, 1], [3, 4, 1, 6, 1, 1]]; let lv = clamp(LS.get('auto4', 5), 2, 8), qs = LAD[5];
 let qset = LS.get('q', -1), ql = Q.has('q') ? +Q.get('q') : qset >= 0 ? qset : -1, W = 1, HH = 1;
 /** 0 light to 3 ultra: how far things are drawn */
+const furry = () => { FUR.n = [0, 0, 0, 0, 5, 6, 7, 9, 10][ql < 0 ? lv : [2, 4, 6, 8][ql] ?? 6]; };
 const tier = () => ql < 0 ? [1, 1, 1, 2, 2, 2, 2, 3, 3][lv] : ql;
 function resize() {
-  const w = innerWidth, h = innerHeight, D = devicePixelRatio || 1; qs = ql < 0 ? LAD[lv] : QL[ql]; const [pr, ms, , taps, occ, sha] = qs, r = Math.min(D, pr), o = Math.min(D, Math.max(r, Math.min(2.75, r * 1.7)));
+  const w = innerWidth, h = innerHeight, D = devicePixelRatio || 1; qs = ql < 0 ? LAD[lv] : QL[ql]; furry(); const [pr, ms, , taps, occ, sha] = qs, r = Math.min(D, pr), o = Math.min(D, Math.max(r, Math.min(2.75, r * 1.7)));
   /* the scene is drawn at r pixels per point, then rebuilt crisply at the sharpness of the screen itself */
   sun.off = !sha; W = Math.max(2, w * r | 0); HH = Math.max(2, h * r | 0); ren.setPixelRatio(1); ren.setSize(Math.max(2, w * o | 0), Math.max(2, h * o | 0), false); post.size(W, HH, ms, occ); if (post.fin.defines.TAPS !== taps) { post.fin.defines.TAPS = taps; post.fin.needsUpdate = true; } cam.aspect = w / h; cam.userData.f = w < h ? 64 : 46; if (wat) wat.userData.u.uRes.value.set(W, HH); if (puffs) puffs.uH.value = HH * 1.1;
 }

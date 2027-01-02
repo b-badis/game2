@@ -149,7 +149,7 @@ BAY, GREY, HRK, GM = (.155, .052, .018), (.50, .475, .44), (.014, .010, .009), (
 vx = float(os.environ.get('VOX', .016)); mt = lambda c, r=.5: M_(c, r)
 parts = []
 for x, c, d, mz, nm, sd in ((-.36, BAY, HRK, (.045, .022, .016), 'D', -1), (.36, GREY, GM, (.17, .14, .13), 'P', 1)):
-    parts += [sculpt('h' + nm, horse(x, c, d, mz), vx, 5600, coat(c, dapple=nm == 'P'), .34, 1, var=.06), sculpt('m' + nm, mane(x, d, sd), .0125, 2600, None, .30, 1, var=.35)]
+    parts += [sculpt('h' + nm, horse(x, c, d, mz), vx, 7600, coat(c, dapple=nm == 'P'), .34, 1, var=.06), sculpt('m' + nm, mane(x, d, sd), .0125, 2600, None, .30, 1, var=.35)]
     ey = []
     for e in (-1, 1): ey += eye((x + e * .060, 2.612, 1.958), .023, (e * .86, .44, .05), (.06, .028, .012), M_, tuple(q * .5 for q in c), sc=(.05, .03, .02), ai=.95, ap=.55, up=.95, low=.75)
     take('e' + nm, ey, dist=.2); parts.append('e' + nm)
@@ -167,7 +167,7 @@ take('hh', hs, dist=.25); join('horses', parts + ['hh'])
 def hleg(name, c, c2, sock):
     """a leg hanging from its hip: forearm, knee, cannon bone with tendon, fetlock, pastern, hoof"""
     o = limb([(0, .0, .06), (0, .005, -.10), (0, .012, -.30), (0, .016, -.44)], [.098, .090, .058, .047], c, .03) + [E_((0, .022, -.475), (.046, .050, .062), c, k=.025), L_((0, .014, -.50), (0, .004, -.76), .032, .029, c2, .02), L_((0, -.020, -.52), (0, -.022, -.77), .017, .019, c2, .02), E_((0, -.006, -.795), (.037, .046, .042), c2, k=.02), L_((0, .004, -.81), (0, .034, -.885), .032, .035, sock, .02), L_((0, -.035, -.80), (0, -.045, -.845), .018, .006, c2, .015), L_((0, .038, -.905), (0, .052, -.965), .043, .055, (.045, .036, .030), .006), cutE((0, .05, -1.075), (.2, .2, .075), k=.004, col=(.03, .025, .02))]
-    sculpt(name, o, .0105, 1100, lambda p, n, q: (*q, .5, 0) if p.z < -.895 else (*q, .34, .67), .34, .67, var=.06)
+    sculpt(name, o, .0095, 1900, lambda p, n, q: (*q, .5, 0) if p.z < -.895 else (*q, .34, .67), .34, .67, var=.06)
 hleg('legD', BAY, HRK, (.45, .42, .38)); hleg('legP', GREY, (.24, .22, .20), (.45, .42, .38))
 # the racing car: a low curved shell of painted leather over bent wood, bronze rim, lion boss and palmettes, iron-tyred wheels
 BZ = (.46, .24, .055); bz, lth, wd2, iron = M_(BZ, .24), M_((.30, .022, .016), .34), M_((.20, .095, .038), .55), M_((.11, .105, .10), .35)
@@ -222,7 +222,7 @@ take('handle', [tube([(-.42, 0, 0), (.42, 0, 0)], .035, wd, 8)] + [tube([(e * .3
 ONLY = os.environ.get('ONLY')
 if ONLY: [P.pop(k) for k in list(P) if k not in ONLY.split(',')]
 bake([[k] for k in P])
-for k, n in (('horses', 3600), ('chariot', 2600), ('legD', 200), ('legP', 200), *((k, 900) for k in ('man', 'man2', 'woman', 'woman2', 'kid', 'kid2', 'elder', 'nomad'))): k in P and lighter(k, n)
+for k, n in (('horses', 3600), ('chariot', 2600), ('legD', 300), ('legP', 300), *((k, 900) for k in ('man', 'man2', 'woman', 'woman2', 'kid', 'kid2', 'elder', 'nomad'))): k in P and lighter(k, n)
 pack()
 if len(sys.argv) > 2:
     for o in list(bpy.context.scene.objects): 
