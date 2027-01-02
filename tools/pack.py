@@ -8,7 +8,7 @@ def bleed(im):
     a = np.asarray(im).copy(); i = distance_transform_edt(a[..., 3] < 90, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][i[0], i[1]]; return Image.fromarray(a)
 if os.path.isdir(PL):
     size = dict((l.split()[0], (float(l.split()[1]), float(l.split()[2]))) for l in open(LOG) if re.match(r'^\w+ [\d.]+ [\d.]+ -?[\d.]+$', l)); N = 2048
-    mh = dict(conifer1=840, conifer2=840, broad1=470, broad2=470, jungle1=540, jungle2=640, palm1=590, palm2=500, vines=420, datepalm=640, bougain=260); it = []
+    mh = dict(conifer1=840, cypress=840, conifer2=840, broad1=470, broad2=470, jungle1=540, jungle2=640, palm1=590, palm2=500, vines=420, datepalm=640, bougain=260); it = []
     for k, (w, h) in size.items():
         im = Image.open(f'{PL}/{k}.png'); b = im.getchannel('A').point(lambda v: 255 * (v > 60)).getbbox(); mw, mh_ = w / im.width, h / im.height; ground = im.height; im = im.crop((b[0], b[1], b[2], ground if k != 'vines' else b[3])); ww, hh = im.width * mw, im.height * mh_
         s = min(1, mh.get(k, 215) / im.height, 640 / im.width); im = bleed(im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)); it.append((k, im, ww, hh))

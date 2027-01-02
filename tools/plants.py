@@ -50,6 +50,16 @@ def branchy(seed, H, leaf, spread=.7, depth=5, lsize=.3, dens=12, trunk=.28, fir
     grow(Vector((0, 0, -.1)), Vector((0, 0, 1)), H * first, trunk, depth)
 def broad(seed, H=9): branchy(seed, H, leafmesh(mat('l', (.085, .135, .032), .55, trans=.35, var=.42), LEAF), dens=62, lsize=.2, first=.25, spread=.85)
 def jungle(seed, H=17): branchy(seed, H, leafmesh(mat('l', (.038, .085, .024), .4, trans=.3, var=.5), LEAF), spread=.95, dens=60, lsize=.34, trunk=.42, first=.46, up=.1)
+def cypress(seed, H=12.4):
+    """the slim dark cypress of the coast: close upright sprays round a solid heart, a ragged outline"""
+    r = random.Random(seed); ms = [mat(f'c{i}', c, .62, trans=.22, var=.45) for i, c in enumerate(((.040, .072, .026), (.058, .092, .034), (.030, .056, .024)))]; sp = [sprig(m, 46) for m in ms]; W = lambda t: 1.18 * (min(1, t / .10) ** .6) * (1 - max(0, (t - .22) / .78) ** 1.55) + .05
+    tube([(.02 * z, 0, z * .5) for z in range(5)], .15, bark()); core = mat('core', (.010, .016, .008), 1)
+    lathe((0, 0, 0), [(max(.01, W(t) * .66), .55 + t * (H - 1.1)) for t in [i / 16 for i in range(17)]], core)
+    lump = [(r.uniform(0, 6.28), r.uniform(.05, .95), r.uniform(.25, .6)) for _ in range(46)]
+    for i in range(9000):
+        t = r.random() ** .85; a = r.uniform(0, 6.283); q = W(t) * (.86 + .22 * max([0] + [1 - math.hypot(math.atan2(math.sin(a - b), math.cos(a - b)) * W(t), (t - c) * H) / w for b, c, w in lump if abs(t - c) * H < w])) * r.uniform(.74, 1.04)
+        p = Vector((q * math.cos(a), q * math.sin(a), .55 + t * (H - .95))); inst(sp[r.choice((0, 0, 1, 1, 2))], orient(p, Vector((math.cos(a) * r.uniform(.15, .55), math.sin(a) * r.uniform(.15, .55), 1)), r.uniform(0, 6), r.uniform(.22, .48) * (1 - .35 * t)))
+    for i in range(14): inst(sp[i % 3], orient(Vector((r.gauss(0, .05), r.gauss(0, .05), H - .75 + .03 * i)), (r.gauss(0, .12), 0, 1), i, .34))
 def frond(p, a, L, droop, m, r, n=46, w=.5, rise=.9, width=.032):
     d = Vector((math.cos(a), math.sin(a), 0)); P = lambda u: p + d * L * (u - .16 * droop * u ** 3) + Vector((0, 0, L * (rise * u * .6 - droop * u * u * .85)))
     tube([P(u / 7) for u in range(8)], lambda u: .03 * L / 3 * (1 - u) + .004, m[1], 5); lf = m[0]; side = Vector((-d.y, d.x, 0))
@@ -101,7 +111,7 @@ def cactus(seed):
             for j in range(5): b = -1.1 + j * .55; q = M @ Vector((.46 * math.sin(b), 0, .5 + .5 * math.cos(b))); f = lathe(tuple(q), [(.001, -.05), (.045, 0), (.04, .07), (.001, .09)], r.choice((sp, ye)), 8)
     for i in range(7): pad((r.uniform(-.95, .95), r.uniform(-.25, .25), -.05), r.uniform(-.45, .45), r.uniform(.42, .62), 0, 0)
 # name: (builder, world width, world height, px w, px h)
-J = dict(bougain=(lambda: bush(12, (.06, .12, .03), (.72, .03, .26), 1.15, 1.1, 7600, .085), 2.6, 1.3, 512, 256), cactus=(lambda: cactus(3), 2.6, 1.3, 512, 256), datepalm=(lambda: datepalm(4), 8, 12, 512, 768), conifer1=(lambda: conifer(1), 6.6, 13.2, 512, 1024), conifer2=(lambda: conifer(4, 12.4, .72), 6.6, 13.2, 512, 1024), broad1=(lambda: broad(3), 11, 11, 768, 768), broad2=(lambda: broad(11), 11, 11, 768, 768),
+J = dict(bougain=(lambda: bush(12, (.06, .12, .03), (.72, .03, .26), 1.15, 1.1, 7600, .085), 2.6, 1.3, 512, 256), cactus=(lambda: cactus(3), 2.6, 1.3, 512, 256), datepalm=(lambda: datepalm(4), 8, 12, 512, 768), conifer1=(lambda: conifer(1), 6.6, 13.2, 512, 1024), cypress=(lambda: cypress(4), 3, 12.8, 256, 1024), conifer2=(lambda: conifer(4, 12.4, .72), 6.6, 13.2, 512, 1024), broad1=(lambda: broad(3), 11, 11, 768, 768), broad2=(lambda: broad(11), 11, 11, 768, 768),
   jungle1=(lambda: jungle(2), 20, 20, 768, 768), jungle2=(lambda: jungle(8), 20, 20, 768, 768), palm1=(lambda: palm(1), 8.6, 12.9, 512, 768), palm2=(lambda: palm(6, 8.6), 8.6, 12.9, 512, 768), fern=(lambda: fern(2), 2.6, 1.3, 512, 256),
   grass1=(lambda: grass(1), 2.2, 1.1, 512, 256), heather=(lambda: grass(2, (.10, .12, .045), 380, .7, (.36, .13, .30)), 2.2, 1.1, 512, 256), bush1=(lambda: bush(1), 2.6, 1.3, 512, 256), bush2=(lambda: bush(4, (.10, .11, .03), (.42, .17, .10)), 2.6, 1.3, 512, 256),
   flowers=(lambda: bush(6, (.05, .11, .025), (.62, .05, .10), 1.15, .9, 6000, .075), 2.6, 1.3, 512, 256), vines=(lambda: vines(3), 2, 4, 256, 512), bigleaf=(lambda: bush(9, (.03, .085, .022), None, 1.2, 1.1, 520, .5), 3, 1.5, 512, 256))

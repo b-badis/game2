@@ -29,7 +29,7 @@ class Geo {
 }
 const col = (v, a = 0) => [v, v, v, a];
 /** upright plant card; k tints it, sway = wind at the top */
-function plant(g, name, x, y, z, h, k = 1, yaw = 0, sway = .5) { if (name === 'cactus' && g.chunk) { g.chunk.prop('cactus', x, y - .05, z, h / 1.55, (x * 7.3 + z * 3.1) % 6.28); return; } const [a, b, c, d, w0, h0] = A[name], w = w0 * h / h0 / 2, X = Math.cos(yaw) * w, Z = -Math.sin(yaw) * w, f = Math.random() < .5, q = typeof k === 'number' ? [k, k, k] : k, s = q.map(v => v * .62); g.quad([x - X, y, z - Z], [x + X, y, z + Z], [x + X, y + h, z + Z], [x - X, y + h, z - Z], f ? [c, b, a, d] : [a, b, c, d], [...s, 0], [...q, sway]); }
+function plant(g, name, x, y, z, h, k = 1, yaw = 0, sway = .5) { if (name === 'cactus' && g.chunk) { g.chunk.prop('cactus', x, y - .05, z, h / 1.55, (x * 7.3 + z * 3.1) % 6.28); return; } const [a, b, c, d, w0, h0] = A[name], w = w0 * h / h0 / 2, X = Math.cos(yaw) * w, Z = -Math.sin(yaw) * w, f = Math.random() < .5, q = typeof k === 'number' ? [k, k, k] : k, s = q.map(v => v * .62), b0 = Geo.base; Geo.base ??= y; /* a plant keeps its height where hills are flattened */ g.quad([x - X, y, z - Z], [x + X, y, z + Z], [x + X, y + h, z + Z], [x - X, y + h, z - Z], f ? [c, b, a, d] : [a, b, c, d], [...s, 0], [...q, sway]); Geo.base = b0; }
 /** masonry arch spanning x0..x1, front face at z1 and back at z0 */
 function arch(g, x0, x1, spring, rise, top, z0, z1, s = 4, c = 1, seg = 18) {
   const uS = s, cx = (x0 + x1) / 2, r = (x1 - x0) / 2, pt = i => { const a = Math.PI * (1 - i / seg); return [cx + r * Math.cos(a), spring + rise * Math.sin(a)]; };

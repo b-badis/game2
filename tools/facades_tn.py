@@ -79,7 +79,7 @@ def build(k):
     if k == 2: [box((s_ * 3.1, -.01, .5), (3.6, .04, 1.0), ti) for s_ in (-1, 1)]; box((0, -.02, 4.15), (4.2, .05, .62), ti); [box((0, -.04, 4.15 + s_ * .34), (4.3, .1, .07), st) for s_ in (-1, 1)]
     box((0, -.07, H - .55), (W, .18, .09), wl, .02); box((0, -.05, H - .06), (W, .22, .14), wl, .03); [box((W * (i + .5) / 3 - W / 2, -.22, H - .75), (.10, .5, .10), mat('sp', (.35, .2, .1))) for i in range(3)]
 def shop(t, r, iron):
-    wl = mat('wl', (.80, .78, .72), .95); gr = mat('gr', (.03, .20, .11), .45); rd = mat('rd', (.50, .03, .03), .45); wd = mat('wd', (.20, .10, .04), .6); dk = mat('dk', (.10, .055, .03), .9); cu = mat('cu', (.80, .36, .15), .25, .9); br = mat('br', (.85, .58, .18), .25, .9); em = mat('em', (1, .7, .3), emit=(1, .62, .26, 14)); ch = [mat(f'c{i}', c, .9) for i, c in enumerate(((.46, .012, .02), (.36, .01, .02), (.55, .02, .025)))]; cl = [mat(f'k{i}', c, .85) for i, c in enumerate(((.55, .05, .08), (.04, .16, .42), (.62, .36, .05), (.05, .30, .24), (.60, .52, .40), (.30, .05, .28), (.66, .18, .05)))]; gl = [mat(f'g{i}', c, .08) for i, c in enumerate(((.05, .25, .5), (.55, .30, .05), (.1, .4, .2), (.5, .08, .2)))]
+    wl = mat('wl', (.80, .78, .72), .95); gr = mat('gr', (.03, .20, .11), .45); rd = mat('rd', (.50, .03, .03), .45); wd = mat('wd', (.20, .10, .04), .6); dk = mat('dk', (.10, .055, .03), .9); cu = mat('cu', (.80, .36, .15), .25, .9); br = mat('br', (.85, .58, .18), .25, .9); em = mat('em', (1, .7, .3), emit=(1, .62, .26, 14)); ch = [mat(f'c{i}', c, .9) for i, c in enumerate(((.23, .010, .012), (.17, .008, .010), (.28, .016, .014), (.20, .006, .010), (.045, .012, .014), (.42, .36, .27)))]; cl = [mat(f'k{i}', c, .9) for i, c in enumerate(((.30, .022, .030), (.025, .075, .22), (.42, .23, .035), (.030, .15, .12), (.42, .36, .26), (.16, .028, .12), (.40, .11, .03), (.06, .055, .06)))]; gl = [mat(f'g{i}', c, .08) for i, c in enumerate(((.05, .25, .5), (.55, .30, .05), (.1, .4, .2), (.5, .08, .2)))]
     box((0, .1, 6.1), (W, .2, 5), wl); box((0, 1.5, 1.8), (W, .1, 4.4), dk); box((0, .7, -.02), (W, 1.8, .04), dk)
     for x in (-5, 0, 5): box((x, .7, 1.8), (.5, 1.7, 3.7), wl)
     for x0 in (-2.5, 2.5):
@@ -87,15 +87,19 @@ def shop(t, r, iron):
         for e in (-1, 1):  # barber-pole souk columns
             for j in range(34): o = lathe((x0 + e * 2.16, -.10, .30 + j * .087), [(.125, 0), (.125, .087)], rd if j % 4 < 2 else gr, 12)
             lathe((x0 + e * 2.16, -.10, 0), [(.19, 0), (.19, .2), (.14, .3)], wl, 12); lathe((x0 + e * 2.16, -.10, 3.2), [(.13, 0), (.15, .05), (.24, .22)], wl, 12)
-        box((x0, .35, .45), (3.9, .9, .9), wd, .02); [box((x0 - 1.7 + i * .68, -.12, .45), (.56, .04, .68), gr, .01) for i in range(6)]; lathe((x0 - .9, .5, 2.95), [(.001, -.08), (.07, 0), (.001, .08)], em, 8); lathe((x0 + .9, .5, 2.95), [(.001, -.08), (.07, 0), (.001, .08)], em, 8)
-        l = bpy.data.lights.new('l', 'AREA'); l.energy = 95; l.size = 2; l.color = (1, .74, .45); o = bpy.data.objects.new('l', l); o.location = (x0, .1, 3.2); o.rotation_euler = (.5, 0, 0); bpy.context.scene.collection.objects.link(o)
+        box((x0, .35, .45), (3.9, .9, .9), wd, .02); [(box((x0 - 1.7 + i * .68, -.12, .45), (.58, .04, .70), gr, .01), box((x0 - 1.7 + i * .68, -.145, .45), (.40, .03, .50), gr, .012), box((x0 - 1.7 + i * .68, -.158, .45), (.17, .02, .17), br, .006, (0, .785, 0))) for i in range(6)]; (lathe((x0 - .9, .5, 2.98), [(.055 * math.sin(a * .3142) + .001, -.055 * math.cos(a * .3142)) for a in range(11)], em, 16), lathe((x0 - .9, .5, 3.03), [(.07, -.012), (.03, .02), (.012, .05), (.004, .5)], br, 12)); (lathe((x0 + .9, .5, 2.98), [(.055 * math.sin(a * .3142) + .001, -.055 * math.cos(a * .3142)) for a in range(11)], em, 16), lathe((x0 + .9, .5, 3.03), [(.07, -.012), (.03, .02), (.012, .05), (.004, .5)], br, 12))
+        l = bpy.data.lights.new('l', 'AREA'); l.energy = (52, 80, 50)[t]; l.size = 2; l.color = (1, .74, .45); o = bpy.data.objects.new('l', l); o.location = (x0, .1, 3.2); o.rotation_euler = (.5, 0, 0); bpy.context.scene.collection.objects.link(o)
         for z in (1.25, 1.85, 2.45): box((x0, 1.05, z), (3.9, .7, .05), wd)
         if t == 0:
-            for z, y in ((1.28, .95), (1.88, .95), (2.48, .95), (.9, .2)):
-                for i in range(13):
-                    x = x0 - 1.8 + i * .3; n = r.choice((1, 2, 2)) if z < 2.4 else 1
-                    for q in range(n): lathe((x, y, z + q * .13), [(.125, 0), (.13, .02), (.122, .14), (.105, .175), (.001, .185)], r.choice(ch), 14)
-                    if r.random() < .3: tube([(x, y, z + n * .13 + .05), (x + .06, y - .12, z + n * .13 + .05), (x + .07, y - .15, z + .02)], .018, cl[1], 5)
+            for z, y in ((1.28, .90), (1.88, .90), (2.48, .90), (.9, .2)):  # felt caps in leaning piles, a few with their blue tassel
+                x = x0 - 1.84
+                while x < x0 + 1.84:
+                    k_ = .88 + .2 * r.random(); n = r.choice((2, 3, 3, 4)) if z > 1 else r.choice((1, 1, 2)); m_ = r.choice(ch[:4]) if r.random() < .86 else r.choice(ch[4:]); lean = r.gauss(0, .012); y_ = y + r.uniform(-.06, .06)
+                    for q in range(n):
+                        o = lathe((x + lean * q + r.gauss(0, .006), y_ + r.gauss(0, .01), z + q * .082), [(.100 * k_, 0), (.104 * k_, .012), (.099 * k_, .085), (.092 * k_, .118), (.078 * k_, .128), (.001, .130)], m_ if r.random() < .8 else r.choice(ch[:4]), 22); o.rotation_euler = (r.gauss(0, .05), r.gauss(0, .05), 0)
+                    top = z + (n - 1) * .082 + .13
+                    if r.random() < .34: [tube([(x, y_, top), (x + .05, y_ - .09, top + .005), (x + .065 + .012 * j, y_ - .112, top - .05), (x + .066 + .014 * j, y_ - .116, top - .15)], .0045, cl[1], 4) for j in range(-2, 3)]; lathe((x, y_, top), [(.012, 0), (.012, .012), (.001, .014)], cl[1], 8)
+                    x += .225 * k_ + r.uniform(0, .05)
         elif t == 1:
             for z in (1.28, 1.88, 2.48):
                 for i in range(8):
@@ -105,9 +109,16 @@ def shop(t, r, iron):
             for i in range(7): x = x0 - 1.65 + i * .55; z = 2.75 + .12 * (i % 2); tube([(x, .05, 3.4), (x, .05, z + .3)], .008, iron, 4); lathe((x, .05, z - .12), [(.03, 0), (.13, .08), (.15, .2), (.09, .34), (.02, .42)], r.choice(gl + [br]), 10)
             for i in range(5): o = lathe((x0 - 1.5 + i * .75, .12, .95), [(.001, .03), (.2, .03), (.28, .09), (.33, .07)], r.choice((cu, br)), 24); o.rotation_euler = (.5, 0, 0)
         else:
-            for i in range(17): x = x0 - 1.85 + i * .23; h = r.uniform(.75, 1.0); lathe((x, 1.0, 1.28), [(.10, 0), (.10, h), (.02, h)], r.choice(cl), 10)
-            for i in range(9): x = x0 - 1.8 + i * .45; [box((x, .95, 2.50 + q * .09), (.38, .5, .08), r.choice(cl), .02) for q in range(r.randint(3, 6))]
-            for i in range(9): x = x0 - 1.8 + i * .45; box((x, .02, 2.72), (.36, .03, 1.1), r.choice(cl)); [box((x, .0, 2.35 + q * .16), (.36, .012, .05), r.choice(cl)) for q in range(5)]
+            for i in range(21):  # rolls of cloth on end, the last turn hanging open
+                x = x0 - 1.86 + i * .186; h = r.uniform(.70, .98); m_ = r.choice(cl); k_ = r.uniform(.066, .092); o = lathe((x, 1.0 + r.uniform(-.04, .04), 1.28), [(k_, 0), (k_, h), (k_ * .86, h), (k_ * .80, h - .012), (k_ * .62, h), (k_ * .55, h - .012), (k_ * .35, h), (.001, h - .01)], m_, 16); o.rotation_euler = (r.uniform(0, .05), r.gauss(0, .015), 0)
+                for q in range(r.choice((0, 0, 2, 3))): lathe((x, 1.0, 1.28 + h * (.3 + .12 * q)), [(k_ + .004, 0), (k_ + .004, .018)], r.choice(cl), 16)
+            for i in range(9):  # folded pieces in uneven piles
+                x = x0 - 1.8 + i * .45; z = 2.50
+                for q in range(r.randint(5, 9)): t_ = r.uniform(.035, .06); w_ = r.uniform(.31, .40); box((x + r.gauss(0, .012), .92 + r.gauss(0, .02), z + t_ / 2), (w_, .5, t_), r.choice(cl), .016, (0, r.gauss(0, .01), 0)); z += t_ + .004
+            for i in range(9):  # scarves over a rail: soft folds, stripes, fringe
+                x = x0 - 1.8 + i * .45; b_ = r.choice(cl); u_ = r.choice(cl); ph = r.uniform(0, 6); h = r.uniform(.85, 1.15); st = r.choice((2, 3, 5)); n = 24; tp = 3.24; f_ = lambda a, v: (x + (a - .5) * .36 * (1 - .10 * math.sin(v * 3)), .0 - .022 * math.sin(a * 15 + ph) * (.3 + v), tp - v * h)
+                for j in range(14): v0, v1 = j / 14, (j + 1) / 14; obj('sc', [f_(a / n, v) for v in (v0, v1) for a in range(n + 1)], [(a, a + 1, a + n + 2, a + n + 1) for a in range(n)], u_ if j % st == 0 or j in (11, 12) else b_, True)
+                for a in range(0, n + 1, 1): p_ = f_(a / n, 1); tube([p_, (p_[0], p_[1], p_[2] - .06)], .004, b_, 3)
             for i in range(14): x = x0 - 1.8 + i * .27; lathe((x, .1, .9), [(.06, 0), (.07, .1), (.025, .17), (.025, .22), (.04, .25), (.001, .28)], r.choice(gl), 10)
 for k in map(int, sys.argv[2:] or range(8)):
     s = reset(40, (.74, .84, 1.0), .62 if k != 3 else .9, (2.1 if k != 3 else 2.6) * (.35 if k > 4 else 1), (52, 0, 34)); s.render.film_transparent = False; build(k); cam((0, -50, H / 2), (90, 0, 0), W); render(f'{OUT}/tn{k}.png', 1920, 1536); print('tn', k, flush=True)
