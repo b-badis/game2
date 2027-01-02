@@ -110,4 +110,4 @@ def shop(t, r, iron):
             for i in range(9): x = x0 - 1.8 + i * .45; box((x, .02, 2.72), (.36, .03, 1.1), r.choice(cl)); [box((x, .0, 2.35 + q * .16), (.36, .012, .05), r.choice(cl)) for q in range(5)]
             for i in range(14): x = x0 - 1.8 + i * .27; lathe((x, .1, .9), [(.06, 0), (.07, .1), (.025, .17), (.025, .22), (.04, .25), (.001, .28)], r.choice(gl), 10)
 for k in map(int, sys.argv[2:] or range(8)):
-    s = reset(28, (.74, .84, 1.0), .62 if k != 3 else .9, (2.1 if k != 3 else 2.6) * (.35 if k > 4 else 1), (52, 0, 34)); s.render.film_transparent = False; build(k); cam((0, -50, H / 2), (90, 0, 0), W); render(f'{OUT}/tn{k}.png', 1120, 896); print('tn', k, flush=True)
+    s = reset(40, (.74, .84, 1.0), .62 if k != 3 else .9, (2.1 if k != 3 else 2.6) * (.35 if k > 4 else 1), (52, 0, 34)); s.render.film_transparent = False; build(k); cam((0, -50, H / 2), (90, 0, 0), W); render(f'{OUT}/tn{k}.png', 1920, 1536); print('tn', k, flush=True)

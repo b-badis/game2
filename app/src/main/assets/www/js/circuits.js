@@ -12,8 +12,10 @@ export const TRACKS = [
   { w: 7, name: 'oasis', p: [[0, 0, 0], [0, -110, 1], [-36, -170, 5], [-100, -170, 10], [-122, -122, 14], [-88, -84, 16], [-70, -40, 15], [-106, -2, 12], [-164, -26, 9], [-218, -66, 6], [-270, -24, 3], [-256, 44, 1], [-190, 66, 0], [-128, 44, 0], [-72, 72, 0], [-20, 74, 0]], cross: 'camel', rows: 'road' }];
 /** ninth race: the medina the other way round, by night */
 export const FINAL = { w: 1, name: 'final', p: TRACKS[1].p.map(([x, z, y]) => [-x, z, y]), cross: 'cart', rows: 'road', night: 1 };
+/** tenth race: on brooms, over Carthage at sunset. fly = the riders choose their height and go through rings */
+export const SKY = { w: 2, name: 'sky', p: [[0, 0, 0], [0, -110, 1], [34, -196, 3], [112, -226, 5], [180, -176, 6], [184, -92, 5], [236, -26, 3], [318, -40, 2], [366, 26, 1], [330, 104, 0], [244, 112, 0], [166, 62, 0], [88, 112, 0], [18, 84, 0]], cross: 'flamingo', rows: 'road', sea: 1, fly: 1, mood: 'sunset' };
 export const CUPS = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
-export const ALL = [...TRACKS, FINAL];
+export const ALL = [...TRACKS, FINAL, SKY], ROAD = 9; /* the first nine are driven */
 const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
 /** centre line sampled every metre: position, direction, slope and curvature (positive = bends right) */
 export function line(tr) {

@@ -29,12 +29,19 @@ Three-lap races against seven rivals on nine closed circuits, from the switchbac
 
 - **Drive:** hold the phone sideways, lean it like a steering wheel and hold the green pedal (right thumb). The left thumb attacks; the small button brakes, then reverses. Lean all the way in a bend to drift, straighten up for a turbo; the longer the drift, the stronger the turbo. Press the pedal at GO for a quick start, and in the air for a trick. The way the phone is held during the countdown counts as straight ahead.
 - **Help at the wheel:** steering help follows the bends and eases the ride off the walls; it can be turned off, as can vibration, and acceleration can be automatic (Grand Prix → Driving). "Recentre" in the pause takes the new way of holding the phone as straight ahead. Chevrons announce the next bend: one white for a gentle one, three red for a hairpin.
-- **Smoothness:** leaning sets how far the ride turns away from the road, so level means straight again. Automatic graphics lowers the sharpness by small steps when the phone cannot keep up, and a 90 or 120 Hz screen falls back to a steady 60 Hz.
+- **Smoothness:** leaning sets how far the ride turns away from the road, so level means straight again. The scene is rebuilt at the sharpness of the screen itself. Automatic graphics gives up a little detail only when the phone is steadily too slow, never goes down to a coarse picture, and climbs back as soon as it can; and a 90 or 120 Hz screen falls back to a steady 60 Hz.
 - **Finger steering** is still there (Controls, on the race screen or in the pause): the ride goes by itself, drag to steer, pull down to brake, swipe up in the air for a trick. It is also used when there is no motion sensor. Sensitivity is set in the pause. On a keyboard: arrows, space to attack, R to look behind.
-- **Rides:** skateboard, yellow taxi, moped, camel, Roman chariot, louage. They differ in speed, start, turning and weight. Lanterns unlock and upgrade them.
+- **Rides:** skateboard, yellow taxi, moped, camel, Roman chariot, louage, palm broom. They differ in speed, start, turning and weight. Lanterns unlock and upgrade them.
 - **Attacks:** harissa, watermelon, olive oil, jasmine, khamsa, and a sandstorm for those who are far behind.
-- **Pages:** Race (one tap starts the next circuit), Cups, Garage, Attacks, Driving.
+- **Pages:** Race (one tap starts the next circuit), Brooms, Cups, Garage, Attacks, Driving.
 - **Cups:** North, Coast and Desert, at three speeds. Single races keep the best lap of each circuit.
+
+## Brooms
+
+Two games in the air, on palm brooms (Grand Prix → Brooms). Lean to turn; the big arrow climbs, the small one dives, hands off holds the height. The purple button does a looping, or a sideways roll while leaning: nothing can touch the rider meanwhile. With a finger: drag in any direction, double tap for the looping. Keyboard: arrows, space, L looping, E pass, R half-turn.
+
+- **Broom race:** three laps above Carthage. Rings give speed, more so in a looping; columns of warm air throw the broom upwards; a golden dragonfly flies ahead, and catching it gives turbo and a shield.
+- **Broom match:** four against four in the amphitheatre of El Jem, two halves of a minute, six hoops, keepers, kick-off after each goal. One button shoots, dashes or asks for the ball, another passes, a third turns round. A goal is worth 10. The golden dragonfly comes back several times: whoever catches it gives the team more speed, double goals or a mirage that confuses the others; the last one is worth 50 and ends the match. A draw goes to a golden goal. Flying prickly pears daze those who do not dodge. The match sheet lists goals, shots, possession, steals and saves.
 
 ## Build
 
@@ -56,13 +63,14 @@ Useful options: `?w=3` (site 0–7), `?q=0..3` (graphics), `?lang=fr`, `?bot` (a
 | `js/acts.js` | the signature rides and the side routes |
 | `js/circuits.js`, `js/circuit3d.js` | shapes of the circuits; bending the scenery along them |
 | `js/gp.js`, `js/gpui.js`, `js/gptext.js` | racing, rivals and attacks; race screens, cups and garage; wording |
+| `js/match.js` | the broom match: arena, teams, ball, dragonfly |
 | `js/life.js`, `js/mood.js`, `js/ghost.js` | passers-by; time of day and seasons; ghost races |
 | `img/` | site pictures, taken in the game with `tools/shot.js` |
 | `js/gfx.js` | shaders: surfaces, water, sky, particles, post-processing |
 | `js/world.js`, `js/hero.js`, `js/audio.js` | geometry toolbox, fox, music and sounds |
-| `tex/`, `props.bin`, `life.bin`, `karts.bin`, `cast.bin` | generated textures and models |
+| `tex/`, `props.bin`, `life.bin`, `karts.bin`, `cast.bin`, `broom.bin` | generated textures and models |
 
 `tools/` regenerates the art (Python with `bpy`, numpy, scipy, Pillow): `textures.py`, `ashlar.py`, `cliff.py`, `plants.py`,
-`facades_tn.py`, `facades_n.py` (their relief maps), `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `rivals.py` (the seven drivers, `cast.bin`), `icons.js`, then `pack.py`. Tests need the local server above and
+`facades_tn.py`, `facades_n.py` (their relief maps), `murals.js`, `heritage.js`, `backdrops.py`, `props.py`, `people.py`, `karts.py`, `rivals.py` (the seven drivers, `cast.bin`), `brooms.py`, `icons.js`, then `pack.py`. Tests need the local server above and
 Playwright: `tools/soak.js` (autopilot runs), `tools/ui.js` (touch interface), `tools/acts.js` (each signature ride), `tools/sound.js` (music levels),
-`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/wide.js` (every screen held sideways), `tools/quality.js` (all picture qualities show the same scene), `tools/shot.js` and `tools/gp.js` (screenshots).
+`tools/circuits.js` (shape of the circuits), `tools/gpsoak.js` (whole races), `tools/match.js` (whole broom matches, or pictures of them), `tools/gpui.js` (race screens, leaning with a pretend sensor), `tools/wide.js` (every screen held sideways), `tools/quality.js` (all picture qualities show the same scene), `tools/pace.js` (the automatic quality rule against pretend phones), `tools/shot.js` and `tools/gp.js` (screenshots).
